@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--
+    This placeholder is replaced by the value of the `--base-href` argument
+    provided to `flutter build web`.
+  -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Stream Bassdrive 24/7 Drum &amp; Bass radio and archived shows.">
+  <meta name="theme-color" content="#101918">
+
+  <!-- iOS / PWA meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Bassdrive Radio">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Warm up network and start downloading main bundle immediately -->
+  <link rel="preconnect" href="https://bd.maido.io" crossorigin>
+  <link rel="preload" href="main.dart.js" as="script">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>Bassdrive Radio</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    html, body {
+      background-color: #101918;
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    @media (display-mode: standalone) {
+      html, body {
+        height: 100vh;
+      }
+    }
+
+    #app-host {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #101918;
+    }
+
+    /* Real opaque fixed strip at the top edge so iOS 26 WebKit's status-bar
+       color sampler picks up solid #101918 instead of blurring canvas pixels. */
+    #status-bar-cap {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 8px;
+      background-color: #101918;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    #safe-area-probe {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 0;
+      height: 0;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-right: env(safe-area-inset-right, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      padding-left: env(safe-area-inset-left, 0px);
+      visibility: hidden;
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    #splash {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      background-color: #101918;
+      color: #F0F8F6;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+      transition: opacity 220ms ease-out;
+    }
+
+    #splash.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .splash-levels {
+      width: 64px;
+      height: 64px;
+      animation: splash-pulse 1.4s ease-in-out infinite;
+    }
+
+    .splash-title {
+      font-size: 26px;
+      font-weight: 600;
+      letter-spacing: -0.035em;
+      margin: 0;
+    }
+
+    .splash-kicker {
+      font-size: 14px;
+      font-weight: 500;
+      color: #ADBFBA;
+      margin: 0;
+    }
+
+    @keyframes splash-pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.035); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .splash-levels { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app-host"></div>
+  <div id="status-bar-cap" aria-hidden="true"></div>
+  <div id="safe-area-probe" aria-hidden="true"></div>
+  <div id="splash" aria-label="Loading Bassdrive Radio">
+    <svg class="splash-levels" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path fill="#B5E5D5" transform="translate(9) skewX(-8)" d="M4 43h14v34H4zM28 22h14v76H28zM52 5h14v110H52zM76 22h14v76H76zM100 43h14v34h-14z"/>
+    </svg>
+    <p class="splash-title">Bassdrive</p>
+    <p class="splash-kicker">24/7 Drum &amp; Bass</p>
+  </div>
+
+  <script>
+    (function () {
+      var currentInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+
+      window.__bassdriveSetDesign = function (name) {
+        const shortwave = name === 'shortwave';
+        const background = shortwave ? '#151413' : '#101918';
+        document.querySelector('link[rel=icon]').href = shortwave ? 'favicon-shortwave.png' : 'favicon.png';
+        document.querySelector('link[rel=apple-touch-icon]').href =
+          shortwave ? 'assets/assets/icon/shortwave.png' : 'icons/Icon-192.png';
+        document.querySelector('meta[name=theme-color]').content = background;
+        document.querySelectorAll('html, body, #app-host, #status-bar-cap').forEach(element => {
+          element.style.backgroundColor = background;
+        });
+      };
+
+      window.__bassdriveGetSafeArea = function () {
+        return currentInsets.top + ',' + currentInsets.right + ',' + currentInsets.bottom + ',' + currentInsets.left;
+      };
+
+      function ensureViewportFitCover() {
+        var meta = document.querySelector('meta[name="viewport"]');
+        if (!meta) return false;
+        var content = meta.getAttribute('content') || '';
+        if (!/viewport-fit\s*=\s*cover/i.test(content)) {
+          meta.setAttribute(
+            'content',
+            content
+              ? content + ', viewport-fit=cover'
+              : 'width=device-width, initial-scale=1.0, viewport-fit=cover'
+          );
+          return true;
+        }
+        return false;
+      }
+
+      function isIosDevice() {
+        var ua = navigator.userAgent || '';
+        var platform = navigator.platform || '';
+        return /iP(hone|od|ad)/.test(ua) ||
+          (platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      }
+
+      function isStandalonePwa() {
+        return (window.navigator && window.navigator.standalone === true) ||
+          (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+      }
+
+      function isPortraitOrientation() {
+        if (window.screen && window.screen.orientation && typeof window.screen.orientation.angle === 'number') {
+          return window.screen.orientation.angle % 180 === 0;
+        }
+        if (typeof window.orientation === 'number') {
+          return window.orientation % 180 === 0;
+        }
+        return window.innerHeight >= window.innerWidth;
+      }
+
+      // In iOS standalone PWAs with black-translucent + viewport-fit=cover,
+      // WebKit reports document.documentElement.clientHeight as
+      // (screenHeight - safeAreaTop), leaving a ~59-62px chin gap below
+      // Flutter's full-page canvas (per CSSOM View, html.clientHeight ignores
+      // CSS height). Mount Flutter into #app-host sized to the full physical
+      // screen so CustomElementDimensionsProvider reads #app-host.clientHeight
+      // instead of documentElement.clientHeight.
+      function syncStandaloneViewport() {
+        if (!isIosDevice() || !isStandalonePwa()) return false;
+        var sw = window.screen ? window.screen.width : 0;
+        var sh = window.screen ? window.screen.height : 0;
+        var minDim = Math.min(sw, sh);
+        var maxDim = Math.max(sw, sh);
+        var isIphone = minDim > 0 && minDim < 768;
+        if (!isIphone) return false;
+
+        var isPortrait = isPortraitOrientation();
+        var targetWidth = isPortrait ? minDim : maxDim;
+        var targetHeight = isPortrait ? maxDim : minDim;
+        if (targetWidth <= 0 || targetHeight <= 0) return false;
+
+        var host = document.getElementById('app-host');
+        if (host) {
+          window.__bassdriveStandaloneHost = host;
+          host.style.display = 'block';
+        }
+        var cap = document.getElementById('status-bar-cap');
+        if (cap) {
+          cap.style.display = 'block';
+        }
+
+        var wPx = targetWidth + 'px';
+        var hPx = targetHeight + 'px';
+        var hostH = host ? host.clientHeight : 0;
+        var hostW = host ? host.clientWidth : 0;
+        var changed = Math.abs(hostH - targetHeight) > 1 || Math.abs(hostW - targetWidth) > 1;
+
+        document.documentElement.style.height = hPx;
+        if (document.body) {
+          document.body.style.height = hPx;
+          document.body.style.bottom = 'auto';
+        }
+        if (host) {
+          host.style.width = wPx;
+          host.style.height = hPx;
+        }
+        return changed;
+      }
+
+      function readSafeAreaInsets() {
+        var probe = document.getElementById('safe-area-probe');
+        var top = 0, right = 0, bottom = 0, left = 0;
+        if (probe) {
+          var style = window.getComputedStyle(probe);
+          top = parseFloat(style.paddingTop) || 0;
+          right = parseFloat(style.paddingRight) || 0;
+          bottom = parseFloat(style.paddingBottom) || 0;
+          left = parseFloat(style.paddingLeft) || 0;
+        }
+
+        // Fallback + iOS 26 Liquid Glass status-bar blur clearance for Face ID
+        // iPhones in standalone PWA mode. iOS 26 applies a top-edge progressive
+        // blur extending ~20-30pt below env(safe-area-inset-top) under
+        // black-translucent, which blurs AppBar titles and top badges unless
+        // top padding clears the blur tail.
+        if (isIosDevice() && isStandalonePwa()) {
+          var sw = window.screen ? window.screen.width : 0;
+          var sh = window.screen ? window.screen.height : 0;
+          var minDim = Math.min(sw, sh);
+          var maxDim = Math.max(sw, sh);
+          var isFaceIdIphone = minDim > 0 && minDim < 768 && maxDim >= 812;
+          if (isFaceIdIphone) {
+            var isPortrait = isPortraitOrientation();
+            if (bottom === 0) {
+              bottom = isPortrait ? 34 : 21;
+            }
+            if (isPortrait) {
+              if (top === 0) {
+                top = maxDim >= 852 ? 59 : 47;
+              }
+              top += 20;
+            }
+          }
+        }
+
+        return { top: top, right: right, bottom: bottom, left: left };
+      }
+
+      var notifyingResize = false;
+
+      function notifyViewportResize() {
+        if (notifyingResize) return;
+        notifyingResize = true;
+        try {
+          window.dispatchEvent(new Event('resize'));
+          if (window.visualViewport) {
+            window.visualViewport.dispatchEvent(new Event('resize'));
+          }
+        } catch (_) {
+        } finally {
+          notifyingResize = false;
+        }
+      }
+
+      function onViewportEvent() {
+        if (notifyingResize) return;
+        scheduleMeasure();
+      }
+
+      function updateSafeArea() {
+        var mutatedViewport = ensureViewportFitCover();
+        var resizedStandalone = syncStandaloneViewport();
+        var next = readSafeAreaInsets();
+        var changed =
+          next.top !== currentInsets.top ||
+          next.right !== currentInsets.right ||
+          next.bottom !== currentInsets.bottom ||
+          next.left !== currentInsets.left;
+
+        if (changed || !window.__bassdriveSafeArea) {
+          currentInsets = next;
+          window.__bassdriveSafeArea = currentInsets;
+          window.dispatchEvent(
+            new CustomEvent('bassdrive-safe-area-change', { detail: currentInsets })
+          );
+        }
+
+        if (mutatedViewport || resizedStandalone) {
+          requestAnimationFrame(function () {
+            notifyViewportResize();
+            updateSafeArea();
+          });
+        }
+      }
+
+      function scheduleMeasure() {
+        updateSafeArea();
+        requestAnimationFrame(updateSafeArea);
+      }
+
+      // Flutter's FullPageEmbeddingStrategy replaces <meta name="viewport">
+      // without viewport-fit=cover; restore it immediately so iOS keeps
+      // reporting env(safe-area-inset-*).
+      if (typeof MutationObserver !== 'undefined' && document.head) {
+        var headObserver = new MutationObserver(function () {
+          if (ensureViewportFitCover()) {
+            requestAnimationFrame(function () {
+              notifyViewportResize();
+              scheduleMeasure();
+            });
+          }
+        });
+        headObserver.observe(document.head, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['content']
+        });
+      }
+
+      scheduleMeasure();
+      window.addEventListener('resize', onViewportEvent, { passive: true });
+      window.addEventListener('orientationchange', function () {
+        scheduleMeasure();
+        setTimeout(updateSafeArea, 150);
+      }, { passive: true });
+      window.addEventListener('pageshow', scheduleMeasure, { passive: true });
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) scheduleMeasure();
+      });
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', onViewportEvent, { passive: true });
+      }
+
+      function dismissSplash() {
+        scheduleMeasure();
+        setTimeout(updateSafeArea, 150);
+        var splash = document.getElementById('splash');
+        if (!splash || splash.classList.contains('hidden')) return;
+        splash.classList.add('hidden');
+        setTimeout(function () {
+          if (splash.parentNode) splash.parentNode.removeChild(splash);
+        }, 260);
+      }
+
+      window.addEventListener('flutter-first-frame', dismissSplash, { once: true });
+    })();
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
