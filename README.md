@@ -12,6 +12,12 @@ The schedule shows current and upcoming broadcasts in your time zone. Tap a show
 
 On supported devices, keep episodes for offline listening and use the system media controls. Optional sync uses a personal recovery phrase. Keep it private and out of bug reports.
 
+## Help and feedback
+
+[Get help](https://enum.ee/support.html?app=bassdrive) · [Send feedback privately](https://enum.ee/feedback.html?app=bassdrive) · [Support our work](https://enum.ee/contribute.html)
+
+You can also send feedback in Settings. Leave out passwords, recovery phrases and other sensitive information.
+
 ## Build from source
 
 Use Flutter 3.47.8 and the SDK for the platform you want to run. The project includes a [mise configuration](mise.toml) for Flutter. Apple builds require Xcode and CocoaPods. The Android project uses Java 17 and NDK 28.2.13676358.

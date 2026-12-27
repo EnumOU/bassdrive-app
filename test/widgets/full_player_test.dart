@@ -646,6 +646,8 @@ void main() {
     expect(tester.widget<SwitchListTile>(autoCache).value, isTrue);
 
     final reset = find.text('Clear all app state');
+    await tester.ensureVisible(reset);
+    await tester.pumpAndSettle();
     await tester.tap(reset);
     await tester.pumpAndSettle();
     expect(find.text('Clear all app state?'), findsOneWidget);

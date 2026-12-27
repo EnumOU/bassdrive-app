@@ -1,3 +1,4 @@
+import StoreKit
 import Flutter
 import UIKit
 import AVFoundation
@@ -30,6 +31,35 @@ import CarPlay
       print("Failed to set up audio session")
     }
     GeneratedPluginRegistrant.register(with: candidate)
+    let tipID = "enum.tips.bassdrive"
+    Task {
+      for await update in Transaction.updates {
+        if case .verified(let transaction) = update, transaction.productID == tipID {
+          await transaction.finish()
+        }
+      }
+    }
+    let tips = FlutterMethodChannel(name: "enum.player/tips",
+                                    binaryMessenger: candidate.binaryMessenger)
+    tips.setMethodCallHandler { call, result in
+      Task { @MainActor in
+        do {
+          guard let product = try await Product.products(for: [tipID]).first,
+                product.type == .consumable else { return result(nil) }
+          if call.method == "price" { return result(product.displayPrice) }
+          guard call.method == "buy" else { return result(FlutterMethodNotImplemented) }
+          guard call.arguments as? String == product.displayPrice else { return result("failed") }
+          switch try await product.purchase() {
+          case .success(.verified(let transaction)) where transaction.productID == tipID:
+            await transaction.finish()
+            result("verified")
+          case .pending: result("pending")
+          case .userCancelled: result("cancelled")
+          default: result("failed")
+          }
+        } catch { result(call.method == "price" ? nil : "failed") }
+      }
+    }
     let icons = FlutterMethodChannel(name: "io.maido.bassdrive/appIcon",
                                      binaryMessenger: candidate.binaryMessenger)
     icons.setMethodCallHandler { call, result in

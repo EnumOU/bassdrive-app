@@ -8,6 +8,7 @@ import '../ui/theme/app_theme_tokens.dart';
 import '../ui/theme/interaction.dart';
 import 'action_strip.dart';
 import 'design_picker.dart';
+import 'enum_support.dart';
 import 'sync_settings_dialog.dart';
 import 'interactive_tile.dart';
 
@@ -89,6 +90,7 @@ Future<void> showSettingsSheet(
                 ),
               ),
             ),
+            const EnumSupport(),
             Divider(color: context.appStyle.outline),
             InteractiveTile(
               leading: const Icon(Icons.history),
