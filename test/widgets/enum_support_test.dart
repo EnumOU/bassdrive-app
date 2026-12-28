@@ -18,6 +18,7 @@ void main() {
 
     await tester
         .pumpWidget(const MaterialApp(home: Scaffold(body: EnumSupport())));
+    expect(find.text('Get help'), findsNothing);
     await tester.tap(find.text('Send feedback'));
     await tester.pumpAndSettle();
     expect(calls.single.method, 'launch');

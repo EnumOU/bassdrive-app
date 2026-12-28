@@ -1,14 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'interactive_tile.dart';
 
-const _address = 'support@enum.ee';
 const _tips = MethodChannel('enum.player/tips');
-const _help = 'https://enum.ee/support.html?app=bassdrive';
 
 const stationDonationTooltip = 'Donate to Bassdrive via PayPal';
 
@@ -29,15 +26,6 @@ final _stationDonation = Uri.https('www.paypal.com', '/cgi-bin/webscr', {
 Future<void> donateToBassdrive(BuildContext context) =>
     _open(context, _stationDonation);
 
-Future<String> _details() async {
-  final platform = kIsWeb ? 'Web' : defaultTargetPlatform.name;
-  try {
-    return '${(await PackageInfo.fromPlatform()).version} · $platform';
-  } catch (_) {
-    return platform;
-  }
-}
-
 Future<void> _open(BuildContext context, Uri uri) async {
   try {
     if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
@@ -49,8 +37,7 @@ Future<void> _open(BuildContext context, Uri uri) async {
         context: context,
         builder: (context) => AlertDialog(
               title: const Text('Couldn’t open link'),
-              content: SelectableText(
-                  uri.scheme == 'mailto' ? _address : uri.toString()),
+              content: SelectableText(uri.toString()),
               actions: [
                 TextButton(
                     onPressed: () => Navigator.pop(context),
@@ -70,14 +57,10 @@ class _EnumSupportState extends State<EnumSupport> {
   String? price;
   String? result;
   bool busy = false;
-  String details = '';
   bool get ios => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
   @override
   void initState() {
     super.initState();
-    _details().then((value) {
-      if (mounted) setState(() => details = value);
-    });
     if (ios) _loadTip();
   }
 
@@ -116,33 +99,9 @@ class _EnumSupportState extends State<EnumSupport> {
     });
   }
 
-  void _helpDialog() {
-    final body = Uri.encodeComponent('\n\nBassdrive $details');
-    showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-                title: const Text('Get help'),
-                content: const SelectableText(_address),
-                actions: [
-                  TextButton(
-                      onPressed: () => _open(context, Uri.parse(_help)),
-                      child: const Text('Support page')),
-                  FilledButton(
-                      onPressed: () => _open(
-                          context,
-                          Uri.parse(
-                              'mailto:$_address?subject=Bassdrive%20Support&body=$body')),
-                      child: const Text('Email us')),
-                ]));
-  }
-
   @override
   Widget build(BuildContext context) => Column(children: [
         const Divider(),
-        InteractiveTile(
-            leading: const Icon(Icons.help_outline),
-            title: const Text('Get help'),
-            onTap: _helpDialog),
         InteractiveTile(
             leading: const Icon(Icons.chat_bubble_outline),
             title: const Text('Send feedback'),
