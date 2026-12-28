@@ -1522,6 +1522,43 @@ void main() {
     expect(api.dayFetchCalls, ['Monday', 'Friday', 'Friday']);
   });
 
+  for (final design in AppDesign.values) {
+    testWidgets(
+        'Donate opens the station PayPal checkout in both layouts ($design)',
+        (tester) async {
+      PlatformUtils.debugIsDesktopOverride = true;
+      addTearDown(() => PlatformUtils.debugIsDesktopOverride = null);
+      await StorageService().setDesign(design);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      const channel = MethodChannel('plugins.flutter.io/url_launcher');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final links = <Uri>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        links.add(Uri.parse(call.arguments['url']));
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final data = _archiveResponse({'Monday': 'Night shift'});
+      await tester.pumpWidget(_archiveTestApp(_RefreshApiService(data, data)));
+      for (final width in [1024.0, 320.0]) {
+        tester.view.physicalSize = Size(width, 720);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Donate'));
+        await tester.pumpAndSettle();
+        final link = links.single;
+        expect(link.origin, 'https://www.paypal.com');
+        expect(link.path, '/cgi-bin/webscr');
+        expect(link.queryParameters['business'], 'donate@bassdrive.com');
+        expect(link.queryParameters['item_name'], 'BASSDRIVE DONATIONS');
+        expect(link.queryParameters['currency_code'], 'USD');
+        expect(link.queryParameters, isNot(contains('amount')));
+        links.clear();
+      }
+    });
+  }
+
   testWidgets('Radio shows one wordmark as the sidebar appears and disappears',
       (tester) async {
     PlatformUtils.debugIsDesktopOverride = true;

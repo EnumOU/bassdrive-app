@@ -1,40 +1,30 @@
 import 'package:bassdrive_radio/widgets/enum_support.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('feedback stays private, can omit details and retries safely',
+  testWidgets('Settings opens the Bassdrive feedback form externally',
       (tester) async {
-    final requests = <Map<String, String>>[];
-    await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-            body: FeedbackDialog(
-      details: '1.2 · web',
-      send: (fields) async {
-        requests.add(fields);
-        if (requests.length == 1) throw Exception('Offline');
-      },
-    ))));
-    await tester.tap(find.text('Send'));
-    expect(requests, isEmpty);
-    await tester.enterText(find.byType(TextField).first, 'Please add a timer');
-    await tester.tap(find.byType(Checkbox));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Send'));
-    await tester.pumpAndSettle();
-    expect(find.text('Please add a timer'), findsOneWidget);
-    expect(requests.single, {
-      'id': isNotEmpty,
-      'message': 'Please add a timer',
-      'email': '',
-      'details': '',
-      'category': 'other',
-      'app': 'bassdrive'
+    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return true;
     });
-    await tester.ensureVisible(find.text('Retry'));
-    await tester.tap(find.text('Retry'));
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await tester
+        .pumpWidget(const MaterialApp(home: Scaffold(body: EnumSupport())));
+    await tester.tap(find.text('Send feedback'));
     await tester.pumpAndSettle();
-    expect(requests.last, requests.first);
-    expect(find.text('Thanks for your feedback'), findsOneWidget);
+    expect(calls.single.method, 'launch');
+    expect(calls.single.arguments['url'],
+        'https://enum.ee/feedback.html?app=bassdrive');
+    expect(calls.single.arguments['useWebView'], isFalse);
+    expect(calls.single.arguments['useSafariVC'], isFalse);
+    expect(find.byType(AlertDialog), findsNothing);
   });
 }

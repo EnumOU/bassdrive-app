@@ -18,6 +18,7 @@ import '../utils/copy_link.dart';
 import '../utils/platform_utils.dart';
 import 'action_strip.dart';
 import 'broadcast_schedule.dart';
+import 'enum_support.dart';
 import 'episode_download_button.dart';
 import 'played_badge.dart';
 import 'played_menu_item.dart';
@@ -32,7 +33,7 @@ class FullPlayer extends StatefulWidget {
   final DownloadService? downloadService;
   final String? liveStreamUrl;
   final String? nowPlaying;
-  final bool showWordmark;
+  final bool hasSidebar;
   final List<ScheduledShow> schedule;
   final List<Show> archiveShows;
   final ValueNotifier<ShowIndex>? showIndex;
@@ -49,7 +50,7 @@ class FullPlayer extends StatefulWidget {
     required this.liveStreamUrl,
     this.downloadService,
     this.nowPlaying,
-    this.showWordmark = true,
+    this.hasSidebar = false,
     this.schedule = const [],
     this.archiveShows = const [],
     this.showIndex,
@@ -311,6 +312,14 @@ class _FullPlayerState extends State<FullPlayer> {
     );
   }
 
+  Widget _donateButton() => Tooltip(
+        message: stationDonationTooltip,
+        child: TextButton(
+          onPressed: () => donateToBassdrive(context),
+          child: const Text('Donate'),
+        ),
+      );
+
   Widget _menu({Episode? episode, String? link}) {
     PopupMenuItem<VoidCallback> item(
             IconData icon, String label, VoidCallback action) =>
@@ -467,7 +476,7 @@ class _FullPlayerState extends State<FullPlayer> {
                   child: Text('FROM ARCHIVE',
                       style: context.appStyle
                           .kicker(color: context.appStyle.textPrimary)))
-            else if (widget.showWordmark)
+            else if (!widget.hasSidebar)
               Expanded(
                   child: ShortwaveWordmark(
                       isPlaying: state.isPlaying,
@@ -482,7 +491,8 @@ class _FullPlayerState extends State<FullPlayer> {
               )
             else if (player.isReconnecting)
               const Flexible(child: Text('Reconnecting…')),
-            if (!widget.showWordmark && episode == null) const Spacer(),
+            if (widget.hasSidebar && episode == null) const Spacer(),
+            if (!widget.hasSidebar && episode == null) _donateButton(),
             _menu(episode: episode, link: episode?.streamUrl ?? liveUrl),
           ]),
         ),
@@ -594,9 +604,10 @@ class _FullPlayerState extends State<FullPlayer> {
                     onPressed: () => widget.openBroadcastSchedule(context))),
         Expanded(
             child: Center(
-                child: widget.showWordmark
+                child: !widget.hasSidebar
                     ? ShortwaveWordmark(isPlaying: state.isPlaying, size: 19)
                     : null)),
+        if (!widget.hasSidebar && episode == null) _donateButton(),
         _menu(
             episode: episode, link: episode?.streamUrl ?? widget.liveStreamUrl)
       ]);

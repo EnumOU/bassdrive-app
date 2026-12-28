@@ -33,6 +33,7 @@ import 'utils/theme.dart';
 import 'utils/app_safe_area.dart';
 import 'widgets/action_strip.dart';
 import 'widgets/adaptive_navigation.dart';
+import 'widgets/enum_support.dart';
 import 'widgets/full_player.dart';
 import 'widgets/mini_player.dart';
 import 'widgets/settings_sheet.dart';
@@ -626,7 +627,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final downloadsSupported = DownloadService.isSupported;
 
     final player = FullPlayer(
-      showWordmark: !showsSidebar,
+      hasSidebar: showsSidebar,
       playerService: _playerService,
       liveStreamUrl: data?.live,
       schedule: data?.schedule ?? const [],
@@ -753,6 +754,14 @@ class _HomeScreenState extends State<HomeScreen> {
             onTap: () => player.openBroadcastSchedule(context),
           ),
         const Divider(height: 24),
+        Tooltip(
+          message: stationDonationTooltip,
+          child: SidebarAction(
+            icon: Icons.volunteer_activism_outlined,
+            label: 'Donate',
+            onTap: () => donateToBassdrive(context),
+          ),
+        ),
         SidebarAction(
           icon: Icons.settings_outlined,
           label: 'Settings',

@@ -20,6 +20,10 @@ class AppDelegate: FlutterAppDelegate, NSMenuItemValidation {
     automaticUpdatesMenuItem.isHidden = false
   }
 
+  @IBAction private func sendFeedback(_ sender: NSMenuItem) {
+    NSWorkspace.shared.open(URL(string: "https://enum.ee/feedback.html?app=bassdrive")!)
+  }
+
   @IBAction private func toggleAutomaticUpdates(_ sender: NSMenuItem) {
     guard let updater = updaterController?.updater else { return }
     updater.automaticallyDownloadsUpdates.toggle()

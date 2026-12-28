@@ -16,7 +16,9 @@ On supported devices, keep episodes for offline listening and use the system med
 
 [Get help](https://enum.ee/support.html?app=bassdrive) · [Send feedback privately](https://enum.ee/feedback.html?app=bassdrive) · [Support our work](https://enum.ee/contribute.html)
 
-You can also send feedback in Settings. Leave out passwords, recovery phrases and other sensitive information.
+Choose **Send feedback** in Settings or the Mac Help menu to open the form in your browser. Leave out passwords, recovery phrases and other sensitive information.
+
+**Donate** in the sidebar or on the live Radio screen opens PayPal for a donation directly to Bassdrive. **Support our work** goes to Enum for developing the player.
 
 ## Build from source
 

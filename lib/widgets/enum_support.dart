@@ -1,16 +1,33 @@
-import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:uuid/uuid.dart';
 
 import 'interactive_tile.dart';
 
 const _address = 'support@enum.ee';
 const _tips = MethodChannel('enum.player/tips');
 const _help = 'https://enum.ee/support.html?app=bassdrive';
+
+const stationDonationTooltip = 'Donate to Bassdrive via PayPal';
+
+// Match the station's PayPal button on www.bassdrive.com. The listener
+// chooses the amount on PayPal, separately from any tip to the app developer.
+final _stationDonation = Uri.https('www.paypal.com', '/cgi-bin/webscr', {
+  'cmd': '_xclick',
+  'business': 'donate@bassdrive.com',
+  'item_name': 'BASSDRIVE DONATIONS',
+  'item_number': '001',
+  'no_note': '1',
+  'currency_code': 'USD',
+  'tax': '0',
+  'lc': 'US',
+  'bn': 'PP-DonationsBF',
+});
+
+Future<void> donateToBassdrive(BuildContext context) =>
+    _open(context, _stationDonation);
 
 Future<String> _details() async {
   final platform = kIsWeb ? 'Web' : defaultTargetPlatform.name;
@@ -129,9 +146,9 @@ class _EnumSupportState extends State<EnumSupport> {
         InteractiveTile(
             leading: const Icon(Icons.chat_bubble_outline),
             title: const Text('Send feedback'),
-            onTap: () => showDialog<void>(
-                context: context,
-                builder: (_) => FeedbackDialog(details: details))),
+            trailing: const Icon(Icons.open_in_new),
+            onTap: () => _open(context,
+                Uri.parse('https://enum.ee/feedback.html?app=bassdrive'))),
         if (price != null ||
             (!ios &&
                 (kIsWeb || const bool.fromEnvironment('ENUM_DIRECT')))) ...[
@@ -149,154 +166,4 @@ class _EnumSupportState extends State<EnumSupport> {
                       context, Uri.parse('https://enum.ee/contribute.html'))),
         ]
       ]);
-}
-
-Future<void> sendFeedback(Map<String, String> payload) async {
-  final client = Dio(BaseOptions(
-      connectTimeout: const Duration(seconds: 10),
-      receiveTimeout: const Duration(seconds: 20)));
-  try {
-    final response = await client.post('https://feedback.enum.ee/v1/feedback',
-        data: payload);
-    if (response.statusCode != 202 ||
-        response.data is! Map ||
-        response.data['accepted'] != true) {
-      throw const FormatException('Unconfirmed feedback');
-    }
-  } finally {
-    client.close();
-  }
-}
-
-class FeedbackDialog extends StatefulWidget {
-  const FeedbackDialog(
-      {super.key, required this.details, this.send = sendFeedback});
-  final String details;
-  final Future<void> Function(Map<String, String>) send;
-  @override
-  State<FeedbackDialog> createState() => _FeedbackDialogState();
-}
-
-class _FeedbackDialogState extends State<FeedbackDialog> {
-  final message = TextEditingController();
-  final email = TextEditingController();
-  String category = 'other';
-  bool include = true, busy = false, failed = false, sent = false;
-  Map<String, String>? last;
-  String? id;
-  @override
-  void dispose() {
-    message.dispose();
-    email.dispose();
-    super.dispose();
-  }
-
-  Future<void> submit() async {
-    if (busy) return;
-    final fields = {
-      'app': 'bassdrive',
-      'category': category,
-      'message': message.text.trim(),
-      'email': email.text.trim(),
-      'details': include ? widget.details : ''
-    };
-    if (!mapEquals(fields, last)) {
-      last = fields;
-      id = const Uuid().v4();
-    }
-    setState(() {
-      busy = true;
-      failed = false;
-    });
-    try {
-      await widget.send({...fields, 'id': id!});
-      if (mounted) setState(() => sent = true);
-    } catch (_) {
-      if (mounted) setState(() => failed = true);
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final reply = email.text.trim();
-    final valid = reply.isEmpty ||
-        (reply.length <= 254 &&
-            RegExp(r'^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$').hasMatch(reply));
-    final ready = valid &&
-        message.text.trim().isNotEmpty &&
-        message.text.trim().length <= 4000 &&
-        !busy;
-    return AlertDialog(
-      scrollable: true,
-      title: Text(sent ? 'Thanks for your feedback' : 'Send feedback'),
-      content: sent
-          ? null
-          : SizedBox(
-              width: 420,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const Text(
-                    'Sent privately to Enum about Bassdrive. Leave out sensitive information, including sync recovery phrases.'),
-                DropdownButtonFormField<String>(
-                    initialValue: category,
-                    decoration: const InputDecoration(labelText: 'Category'),
-                    items: const [
-                      DropdownMenuItem(value: 'idea', child: Text('Idea')),
-                      DropdownMenuItem(value: 'bug', child: Text('Bug')),
-                      DropdownMenuItem(value: 'other', child: Text('Other'))
-                    ],
-                    onChanged:
-                        busy ? null : (v) => setState(() => category = v!)),
-                TextField(
-                    controller: message,
-                    minLines: 3,
-                    maxLines: 8,
-                    maxLength: 4000,
-                    enabled: !busy,
-                    onChanged: (_) => setState(() {}),
-                    decoration: InputDecoration(
-                        labelText: 'Message',
-                        errorText: message.text.trim().length > 4000
-                            ? 'Please shorten your message.'
-                            : null)),
-                TextField(
-                    controller: email,
-                    enabled: !busy,
-                    keyboardType: TextInputType.emailAddress,
-                    onChanged: (_) => setState(() {}),
-                    decoration: InputDecoration(
-                        labelText: 'Reply email (optional)',
-                        errorText: valid ? null : 'Check your email address.')),
-                if (widget.details.isNotEmpty)
-                  CheckboxListTile(
-                      value: include,
-                      title: Text(widget.details),
-                      contentPadding: EdgeInsets.zero,
-                      onChanged:
-                          busy ? null : (v) => setState(() => include = v!)),
-                if (failed) ...[
-                  const SelectableText(
-                      'Couldn’t confirm delivery. Retry or email $_address.'),
-                  TextButton(
-                      onPressed: () =>
-                          Clipboard.setData(ClipboardData(text: message.text)),
-                      child: const Text('Copy message')),
-                ]
-              ])),
-      actions: [
-        TextButton(
-            onPressed: busy ? null : () => Navigator.pop(context),
-            child: Text(sent ? 'Done' : 'Cancel')),
-        if (!sent)
-          FilledButton(
-              onPressed: ready ? submit : null,
-              child: Text(busy
-                  ? 'Sending…'
-                  : failed
-                      ? 'Retry'
-                      : 'Send')),
-      ],
-    );
-  }
 }
