@@ -69,17 +69,7 @@ void main() async {
   final playerService = AudioPlayerService();
   final archive =
       ArchiveController(api: ApiService(), storage: StorageService());
-  final startup = archive.load();
-  playerService.carLibrary.prepare = (allDays) async {
-    if (archive.data == null) await startup;
-    if (archive.data == null) await archive.load();
-    if (allDays) await archive.ensureAllDaysLoaded();
-    final data = archive.data;
-    if (data != null) {
-      playerService.setLiveStreamUrl(data.live);
-      playerService.showIndex = ShowIndex(data.archive);
-    }
-  };
+  playerService.attachCarArchive(archive, archive.load());
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
     connectCarPlay(playerService.mediaHandler);
   }

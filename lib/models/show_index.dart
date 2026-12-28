@@ -15,7 +15,9 @@ class ShowIndex {
   late final List<Episode> latest = episodes.values.toList()
     ..sort(Episode.newestFirst);
 
-  ShowIndex(Map<String, ArchiveDay> archive) {
+  final Map<String, ArchiveDay> archive;
+
+  ShowIndex(this.archive) {
     final grouped = <String, Map<String, Episode>>{};
     for (final entry in archive.entries) {
       for (final show in entry.value.shows) {

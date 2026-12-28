@@ -11,6 +11,7 @@ import '../models/show_index.dart';
 import '../services/storage_service.dart';
 import '../services/download_service.dart';
 import '../services/local_file_store.dart';
+import 'archive_controller.dart';
 import 'car_library.dart';
 import 'playback/listening_time_tracker.dart';
 import 'playback/playback_queue.dart';
@@ -335,6 +336,24 @@ class AudioPlayerService extends ChangeNotifier {
   late final carLibrary =
       CarLibrary(_storageService, _downloadService, () => showIndex);
   AudioHandler get mediaHandler => _mediaHandler;
+
+  // The car can start before HomeScreen is listening to archive changes.
+  void attachCarArchive(ArchiveController archive, Future<void> startup) {
+    carLibrary.prepare = ({bool allDays = false, String? day}) async {
+      if (archive.data == null) await startup;
+      if (archive.data == null) await archive.load();
+      if (day != null) await archive.ensureDayLoaded(day);
+      if (allDays) await archive.ensureAllDaysLoaded();
+      final data = archive.data;
+      if (data != null) {
+        setLiveStreamUrl(data.live);
+        if (showIndex?.archive != data.archive) {
+          showIndex = ShowIndex(data.archive);
+        }
+      }
+      return data;
+    };
+  }
 
   List<Episode> get queue => _queue.items;
   bool get hasQueue => _queue.isNotEmpty;
@@ -898,7 +917,7 @@ class _PlayerMediaHandler extends BaseAudioHandler with SeekHandler {
     final library = _service.carLibrary;
     final request = _service._request;
     if (mediaId == CarLibrary.live) {
-      if (_service._liveStreamUrl == null) await library.prepare?.call(false);
+      if (_service._liveStreamUrl == null) await library.prepare?.call();
       if (request != _service._request) return;
       final url = _service._liveStreamUrl;
       if (url != null) {

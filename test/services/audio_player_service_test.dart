@@ -2,13 +2,17 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
+import 'package:bassdrive_radio/models/api_response.dart';
 import 'package:bassdrive_radio/models/app_design.dart';
 import 'package:bassdrive_radio/models/archive_day.dart';
 import 'package:bassdrive_radio/models/episode.dart';
 import 'package:bassdrive_radio/models/listening_progress.dart';
 import 'package:bassdrive_radio/models/show.dart';
 import 'package:bassdrive_radio/models/show_index.dart';
+import 'package:bassdrive_radio/services/api_service.dart';
+import 'package:bassdrive_radio/services/archive_controller.dart';
 import 'package:bassdrive_radio/services/audio_player_service.dart';
+import 'package:bassdrive_radio/services/car_library.dart';
 import 'package:bassdrive_radio/services/download_service.dart';
 import 'package:bassdrive_radio/services/storage_service.dart';
 import 'package:bassdrive_radio/services/sync/sync_record.dart';
@@ -83,6 +87,97 @@ void main() {
     expect(changes, 1);
   });
 
+  _CarApi attachArchive() {
+    final api = _CarApi(episode);
+    final archive = ArchiveController(api: api, storage: StorageService());
+    addTearDown(archive.dispose);
+    service.attachCarArchive(archive, archive.load());
+    return api;
+  }
+
+  test(
+      'CarPlay browses a single day and plays an archive selection without a phone view',
+      () async {
+    final api = attachArchive();
+    const channel = MethodChannel('io.maido.bassdrive/car');
+    connectCarPlay(service.mediaHandler);
+    addTearDown(() => channel.setMethodCallHandler(null));
+
+    Future<dynamic> invoke(String method, String id) async {
+      final reply = Completer<ByteData?>();
+      await binding.defaultBinaryMessenger.handlePlatformMessage(
+          channel.name,
+          channel.codec.encodeMethodCall(MethodCall(method, id)),
+          reply.complete);
+      return channel.codec.decodeEnvelope((await reply.future)!);
+    }
+
+    Future<List<dynamic>> browse(String id) async =>
+        await invoke('browse', id) as List;
+
+    final root = await browse('carplay');
+    expect(root.map((row) => row['title']), [
+      'Live Radio',
+      'Continue Listening',
+      'Favourites',
+      'Downloads',
+      'Archive'
+    ]);
+    expect(root.last['playable'], isFalse);
+    final sections = await browse(root.last['id']);
+    expect(sections.map((row) => row['title']),
+        ['Latest', 'Following', 'Monday', 'Friday']);
+    expect(api.requests, isEmpty);
+    final shows = await browse(sections.last['id']);
+    expect(shows.single['title'], api.friday.show);
+    expect(shows.single['playable'], isFalse);
+    final episodes = await browse(shows.single['id']);
+    expect(episodes.single['id'], api.friday.id);
+    expect(episodes.single['title'], api.friday.displayName);
+    expect(episodes.single['artist'], api.friday.show);
+    expect(episodes.single['playable'], isTrue);
+    expect(backend.sourceLoads, 0);
+    downloads.local.complete(null);
+    expect(await invoke('play', episodes.single['id']), isTrue);
+    expect(backend.loaded, Uri.parse(api.friday.streamUrl));
+    expect(service.mediaHandler.mediaItem.value?.id, api.friday.id);
+    expect(api.requests, ['Friday']);
+  });
+
+  test(
+      'archive retry recovers a missing day and keeps cached episodes playable',
+      () async {
+    final api = attachArchive()..offline = true;
+    final handler = service.mediaHandler;
+    final sections = await handler.getChildren('archive');
+    final monday = sections[2].id;
+    await expectLater(
+        handler.getChildren(monday), throwsA(isA<PlatformException>()));
+    api.offline = false;
+    final shows = await handler.getChildren(monday);
+    api.offline = true;
+    final recordings = await handler.getChildren(shows.single.id);
+    expect(recordings.single.id, episode.id);
+    downloads.local.complete('/offline/mix.mp3');
+    await saveProgress(const Duration(minutes: 5));
+    await handler.playFromMediaId(recordings.single.id);
+    expect(backend.loaded, Uri.file('/offline/mix.mp3'));
+    expect(backend.position, const Duration(minutes: 5));
+    expect(api.requests, ['Monday', 'Monday']);
+  });
+
+  test('Latest and Following use the shared cross-day archive', () async {
+    final api = attachArchive();
+    final handler = service.mediaHandler;
+    final latest = await handler.getChildren('archive/latest');
+    expect(latest.map((item) => item.id), [api.friday.id, episode.id]);
+    expect(await handler.getChildren('archive/following'), isEmpty);
+    await StorageService().followShow(episode.show);
+    expect(
+        (await handler.getChildren('archive/following')).single.id, episode.id);
+    expect(api.requests, ['Monday', 'Friday']);
+  });
+
   test(
       'car browser selects live and resumes an offline favourite on the same player',
       () async {
@@ -92,16 +187,7 @@ void main() {
             .map((item) => item.id),
         ['live_stream', 'resume', 'favourites', 'downloads']);
     expect(await handler.getChildren('downloads'), isEmpty);
-    service.carLibrary.prepare = (allDays) async {
-      service.setLiveStreamUrl('https://example.com/live');
-      if (allDays) {
-        service.showIndex = ShowIndex({
-          'Monday': ArchiveDay(day: 'Monday', shows: [
-            Show(name: episode.show, episodes: [episode])
-          ])
-        });
-      }
-    };
+    attachArchive();
     await handler.playFromMediaId('live_stream');
     expect(service.isLive, isTrue);
     expect(handler.mediaItem.value?.isLive, isTrue);
@@ -1166,6 +1252,36 @@ void main() {
       'https://bassdrive.radioca.st/stream',
     );
   });
+}
+
+class _CarApi extends Fake implements ApiService {
+  _CarApi(this.monday);
+  final Episode monday;
+  final friday = Episode(
+    name: '[2026.12.25] Holiday mix',
+    show: 'A/B & C #1 – 100%',
+    url: 'https://example.com/holiday mix.mp3',
+    encodedUrl: 'https://example.com/holiday%20mix.mp3',
+  );
+  final requests = <String>[];
+  bool offline = false;
+
+  @override
+  Future<ApiResponse> fetchArchive() async => ApiResponse(
+      live: 'https://example.com/live',
+      archive: const {},
+      archiveDayUrls: const {'Monday': 'mon', 'Friday': 'fri'});
+
+  @override
+  Future<ArchiveDay> fetchArchiveDay(String day, String url) async {
+    requests.add(day);
+    if (offline) throw StateError('offline');
+    final recording = day == 'Monday' ? monday : friday;
+    return ArchiveDay(day: day, shows: [
+      Show(name: recording.show, episodes: [recording]),
+      Show(name: 'Empty', episodes: []),
+    ]);
+  }
 }
 
 class _AudioBackend extends Fake implements audio.AudioPlayer {

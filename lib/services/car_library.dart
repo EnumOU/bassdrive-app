@@ -1,6 +1,7 @@
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/services.dart';
 
+import '../models/api_response.dart';
 import '../models/episode.dart';
 import '../models/show_index.dart';
 import 'download_service.dart';
@@ -12,7 +13,7 @@ class CarLibrary {
   final StorageService storage;
   final DownloadService downloads;
   final ShowIndex? Function() index;
-  Future<void> Function(bool allDays)? prepare;
+  Future<ApiResponse?> Function({bool allDays, String? day})? prepare;
 
   static const live = 'live_stream';
   static const root = [
@@ -37,7 +38,7 @@ class CarLibrary {
     if (known != null) return known;
     final last = await storage.getLastPlayedEpisode();
     if (last?.id == id) return last;
-    await prepare?.call(true);
+    await prepare?.call(allDays: true);
     return index()?.episodes[id];
   }
 
@@ -47,7 +48,72 @@ class CarLibrary {
       artist: episode.show,
       playable: true);
 
+  Future<List<MediaItem>> _archive(String parent) async {
+    if (parent == 'archive') {
+      final data = await prepare?.call();
+      if (data == null) throw PlatformException(code: 'archive_unavailable');
+      return [
+        const MediaItem(id: 'archive/latest', title: 'Latest', playable: false),
+        const MediaItem(
+            id: 'archive/following', title: 'Following', playable: false),
+        for (final name in data.days)
+          MediaItem(
+              id: Uri(pathSegments: ['archive', 'day', name]).toString(),
+              title: name,
+              playable: false),
+      ];
+    }
+    if (parent == 'archive/latest' || parent == 'archive/following') {
+      final following = parent == 'archive/following';
+      if (following && (await storage.getFollowedShowIds()).isEmpty) {
+        return const [];
+      }
+      final data = await prepare?.call(allDays: true);
+      if (data == null) throw PlatformException(code: 'archive_unavailable');
+      final episodes = index()?.latest ?? const <Episode>[];
+      final results = episodes
+          .where((e) => !following || storage.isShowFollowedSync(e.show));
+      if (results.isEmpty && !data.hasAllArchiveDays) {
+        throw PlatformException(code: 'archive_unavailable');
+      }
+      return results.take(50).map(item).toList();
+    }
+
+    // Encode each component separately so slashes in show names stay intact.
+    final parts = Uri.tryParse(parent)?.pathSegments;
+    if (parts == null ||
+        (parts.length != 3 && parts.length != 4) ||
+        parts[1] != 'day') {
+      return const [];
+    }
+    final day = parts[2];
+    final data = await prepare?.call(day: day);
+    final shows = data?.archive[day]?.shows;
+    if (shows == null) throw PlatformException(code: 'archive_unavailable');
+    if (parts.length == 3) {
+      return [
+        for (final show in shows)
+          if (show.episodes.isNotEmpty)
+            MediaItem(
+                id: Uri(pathSegments: [...parts, show.id]).toString(),
+                title: show.name,
+                playable: false),
+      ];
+    }
+    final show = shows.where((show) => show.id == parts.last).firstOrNull;
+    return show?.episodes.map(item).toList() ?? const [];
+  }
+
   Future<List<MediaItem>> browse(String parent) async {
+    if (parent == 'carplay') {
+      return const [
+        ...root,
+        MediaItem(id: 'archive', title: 'Archive', playable: false)
+      ];
+    }
+    if (parent == 'archive' || parent.startsWith('archive/')) {
+      return _archive(parent);
+    }
     if (parent == AudioService.browsableRootId) return root;
     if (parent == AudioService.recentRootId) {
       final last = await storage.getLastPlayedEpisode();
@@ -68,7 +134,9 @@ class CarLibrary {
         _offline(files[id]) ??
         (last?.id == id ? last : null);
     final selected = ids.take(50).toList();
-    if (selected.any((id) => find(id) == null)) await prepare?.call(true);
+    if (selected.any((id) => find(id) == null)) {
+      await prepare?.call(allDays: true);
+    }
     return [
       for (final id in selected)
         if (find(id) case final episode?) item(episode)

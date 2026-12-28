@@ -129,7 +129,7 @@ class CarSceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
       root.emptyViewTitleVariants = ["Bassdrive couldn’t start"]
       return
     }
-    populate(root, id: "root")
+    populate(root, id: "carplay")
   }
 
   func templateApplicationScene(_ scene: CPTemplateApplicationScene,
@@ -138,45 +138,69 @@ class CarSceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
   }
 
   private func populate(_ list: CPListTemplate, id: String) {
-    library?.invokeMethod("browse", arguments: id) { [weak self, weak list] result in
-      guard let self, let list, self.controller != nil else { return }
-      let rows = result as? [[String: Any]] ?? []
-      var items = rows.compactMap { row -> CPListItem? in
-        guard let key = row["id"] as? String, let title = row["title"] as? String else { return nil }
-        let item = CPListItem(text: title, detailText: row["artist"] as? String)
-        item.handler = { [weak self] _, done in
-          guard let self, let controller = self.controller else { done(); return }
-          if row["playable"] as? Bool == true {
-            self.library?.invokeMethod("play", arguments: key) { success in
-              if success as? Bool == true {
-                controller.pushTemplate(CPNowPlayingTemplate.shared, animated: true, completion: nil)
-              } else {
-                let alert = CPAlertTemplate(titleVariants: ["Playback unavailable. Try again."],
-                  actions: [CPAlertAction(title: "OK", style: .default) { _ in
-                    controller.dismissTemplate(animated: true, completion: nil)
-                  }])
-                controller.presentTemplate(alert, animated: true, completion: nil)
-              }
-              done()
-            }
-          } else {
-            let child = CPListTemplate(title: title, sections: [])
-            controller.pushTemplate(child, animated: true, completion: nil)
-            self.populate(child, id: key)
-            done()
-          }
-        }
-        return item
-      }
-      if items.isEmpty {
-        let retry = CPListItem(text: "Nothing available", detailText: "Tap to reload")
+    list.emptyViewTitleVariants = ["Loading…"]
+    list.updateSections([])
+    library?.invokeMethod("browse", arguments: id) { [weak self, weak list, weak controller] result in
+      guard let self, let list, let controller, self.controller === controller else { return }
+      let rows = result as? [[String: Any]]
+      guard let rows, !rows.isEmpty else {
+        let title = rows == nil ? "Couldn’t load list" : "Nothing available"
+        let retry = CPListItem(text: title, detailText: "Tap to reload")
         retry.handler = { [weak self, weak list] _, done in
           if let list { self?.populate(list, id: id) }
           done()
         }
-        items.append(retry)
+        list.updateSections([CPListSection(items: [retry])])
+        return
       }
-      list.updateSections([CPListSection(items: items)])
+      self.showPage(rows, in: list, offset: 0)
     }
+  }
+
+  // Root → Archive → day → show → Now Playing uses all five templates.
+  // Change pages on the same template, even on cars with short lists.
+  func showPage(_ rows: [[String: Any]], in list: CPListTemplate, offset: Int) {
+    let count = max(1, min(50, CPListTemplate.maximumItemCount))
+    let end = min(offset + count, rows.count)
+    func pageButton(_ title: String, _ start: Int) -> CPBarButton {
+      CPBarButton(title: title) { [weak self, weak list] _ in
+        if let list { self?.showPage(rows, in: list, offset: start) }
+      }
+    }
+    var buttons: [CPBarButton] = []
+    if offset > 0 { buttons.append(pageButton("Prev", max(0, offset - count))) }
+    if end < rows.count { buttons.append(pageButton("Next", end)) }
+    list.trailingNavigationBarButtons = buttons
+    let items = rows[offset..<end].compactMap { row -> CPListItem? in
+      guard let key = row["id"] as? String, let title = row["title"] as? String else { return nil }
+      let item = CPListItem(text: title, detailText: row["artist"] as? String)
+      if row["playable"] as? Bool != true { item.accessoryType = .disclosureIndicator }
+      item.handler = { [weak self, weak list] _, done in
+        guard let self, let controller = self.controller, let library = self.library,
+              let list, controller.topTemplate === list else { done(); return }
+        if row["playable"] as? Bool == true {
+          library.invokeMethod("play", arguments: key) { [weak self] success in
+            defer { done() }
+            guard self?.controller === controller, controller.topTemplate === list else { return }
+            if success as? Bool == true {
+              controller.pushTemplate(CPNowPlayingTemplate.shared, animated: true, completion: nil)
+            } else {
+              let alert = CPAlertTemplate(titleVariants: ["Playback unavailable. Try again."],
+                actions: [CPAlertAction(title: "OK", style: .default) { _ in
+                  controller.dismissTemplate(animated: true, completion: nil)
+                }])
+              controller.presentTemplate(alert, animated: true, completion: nil)
+            }
+          }
+        } else {
+          let child = CPListTemplate(title: title, sections: [])
+          controller.pushTemplate(child, animated: true, completion: nil)
+          self.populate(child, id: key)
+          done()
+        }
+      }
+      return item
+    }
+    list.updateSections([CPListSection(items: items)])
   }
 }
