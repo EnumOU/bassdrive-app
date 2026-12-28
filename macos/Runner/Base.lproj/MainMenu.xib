@@ -16,6 +16,7 @@
         <customObject id="Voe-Tx-rLC" customClass="AppDelegate" customModule="Runner" customModuleProvider="target">
             <connections>
                 <outlet property="applicationMenu" destination="uQy-DD-JDr" id="XBo-yE-nKs"/>
+                <outlet property="automaticUpdatesMenuItem" destination="Spk-Au-Itm" id="Spk-Au-Out"/>
                 <outlet property="checkForUpdatesMenuItem" destination="Spk-Mn-Itm" id="Spk-Mn-Out"/>
                 <outlet property="mainFlutterWindow" destination="QvC-M9-y7g" id="gIp-Ho-8D9"/>
             </connections>
@@ -35,6 +36,12 @@
                             </menuItem>
                             <menuItem title="Check for Updates…" hidden="YES" id="Spk-Mn-Itm">
                                 <modifierMask key="keyEquivalentModifierMask"/>
+                            </menuItem>
+                            <menuItem title="Automatically Download and Install Updates" hidden="YES" id="Spk-Au-Itm">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <connections>
+                                    <action selector="toggleAutomaticUpdates:" target="Voe-Tx-rLC" id="Spk-Au-Act"/>
+                                </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="VOq-y0-SEH"/>
                             <menuItem title="Preferences…" keyEquivalent="," id="BOF-NM-1cW"/>
