@@ -13,7 +13,8 @@ class VolumeControl extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shortwave = context.appStyle.isShortwave;
+    final style = context.appStyle;
+    final shortwave = style.isShortwave;
     final player = playerService;
     final volume = player.effectiveVolume;
     final percent = (volume * 100).round();
@@ -25,32 +26,33 @@ class VolumeControl extends StatelessWidget {
 
     return LayoutBuilder(builder: (context, bounds) {
       final compact = bounds.maxWidth < 240;
+      final jacket = !compact && !shortwave;
+      final gap = jacket ? 2.0 : (compact ? 6.0 : AppSpacing.xs);
       return Row(children: [
-        IconButton(
-          icon: Icon(icon,
-              size: compact ? 18 : 21,
-              color: volume == 0
-                  ? context.appStyle.signal
-                  : context.appStyle.textSecondary),
-          tooltip: player.isMuted ? 'Unmute' : 'Mute',
-          visualDensity: VisualDensity.compact,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-          onPressed: player.toggleMute,
+        SizedBox(
+          width: jacket ? 46 : null,
+          child: IconButton(
+            icon: Icon(icon,
+                size: compact ? 18 : 21,
+                color: volume == 0 ? style.signal : style.textSecondary),
+            tooltip: player.isMuted ? 'Unmute' : 'Mute',
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            onPressed: player.toggleMute,
+          ),
         ),
-        SizedBox(width: compact ? 6 : AppSpacing.xs),
+        SizedBox(width: gap),
         Expanded(
           child: SliderTheme(
             data: SliderTheme.of(context).copyWith(
-              trackHeight: shortwave ? (compact ? 20 : 27) : 3,
-              padding: EdgeInsets.zero,
-              trackShape: shortwave ? _SignalBars(compact: compact) : null,
-              activeTrackColor: context.appStyle.signal,
-              inactiveTrackColor: context.appStyle.outlineStrong,
-              thumbShape: shortwave
-                  ? SliderComponentShape.noThumb
-                  : const RoundSliderThumbShape(enabledThumbRadius: 5),
-              overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
+              trackHeight:
+                  shortwave ? (compact ? 20 : 27) : (compact ? 12 : 16),
+              padding: shortwave ? EdgeInsets.zero : null,
+              trackShape: _VolumeTrack(style: style, compact: compact),
+              thumbShape: SliderComponentShape.noThumb,
+              overlayShape:
+                  RoundSliderOverlayShape(overlayRadius: shortwave ? 16 : 10),
             ),
             child: InteractionLayer(
                 child: Semantics(
@@ -66,10 +68,10 @@ class VolumeControl extends StatelessWidget {
           ),
         ),
         if (!compact) ...[
-          const SizedBox(width: AppSpacing.xs),
+          SizedBox(width: gap),
           ExcludeSemantics(
             child: SizedBox(
-              width: 42,
+              width: jacket ? 46 : 42,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: AlignmentDirectional.centerEnd,
@@ -77,16 +79,16 @@ class VolumeControl extends StatelessWidget {
                   TextSpan(text: '$percent', children: [
                     TextSpan(
                       text: ' %',
-                      style: context.appStyle.kicker(
+                      style: style.kicker(
                           size: 10,
                           letterSpacing: 0,
-                          color: context.appStyle.textSecondary),
+                          color: style.textSecondary),
                     ),
                   ]),
                   style: shortwave
-                      ? context.appStyle
-                          .display(size: 21, weight: FontWeight.w900)
-                      : Theme.of(context).textTheme.labelLarge!,
+                      ? style.display(size: 21, weight: FontWeight.w900)
+                      : Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: style.signal, fontFeatures: AppStyle.tabular),
                 ),
               ),
             ),
@@ -175,11 +177,11 @@ class _CompactSliderState extends State<_CompactSlider> {
   }
 }
 
-/// Paint the Shortwave signal as a continuous track, including the fraction
-/// of the last lit bar. Slider still owns gestures, keyboard and semantics.
-class _SignalBars extends SliderTrackShape with BaseSliderTrackShape {
-  const _SignalBars({required this.compact});
+/// Both tracks keep Slider's continuous gestures, keyboard and semantics.
+class _VolumeTrack extends SliderTrackShape with BaseSliderTrackShape {
+  const _VolumeTrack({required this.style, required this.compact});
 
+  final AppStyle style;
   final bool compact;
 
   @override
@@ -201,15 +203,47 @@ class _SignalBars extends SliderTrackShape with BaseSliderTrackShape {
     final rtl = textDirection == TextDirection.rtl;
     final filled =
         rtl ? track.right - thumbCenter.dx : thumbCenter.dx - track.left;
-    final count = compact ? 18 : 36;
-    final step = track.width / count;
-    final gap = math.min(step * .4, compact ? 2.0 : 2.4);
-    final active = Paint()..color = sliderTheme.activeTrackColor!;
-    final inactive = Paint()..color = sliderTheme.inactiveTrackColor!;
     final canvas = context.canvas;
     canvas.save();
     canvas.translate(rtl ? track.right : track.left, track.center.dy);
     if (rtl) canvas.scale(-1, 1);
+    if (style.isShortwave) {
+      _paintBars(canvas, track.size, filled);
+    } else {
+      _paintDial(canvas, track.size, filled);
+    }
+    canvas.restore();
+  }
+
+  /// The ticks mark the scale, but the record moves continuously.
+  void _paintDial(Canvas canvas, Size track, double filled) {
+    // Keep a major mark every 10% as the window narrows.
+    final subdivisions = (track.width / 44).round().clamp(2, 5);
+    final intervals = 10 * subdivisions;
+    final radius = track.height / 2;
+    final tick = Paint()
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = math.min(2.4, track.width / intervals * .55);
+    for (var i = 0; i <= intervals; i++) {
+      final x = track.width * i / intervals;
+      if ((x - filled).abs() < radius + 3) continue;
+      final half = radius * (i % subdivisions == 0 ? .85 : .45);
+      tick.color = x < filled ? style.signal : style.outlineStrong;
+      canvas.drawLine(Offset(x, -half), Offset(x, half), tick);
+    }
+    final disc = Paint()..color = style.signal;
+    final center = Offset(filled, 0);
+    canvas.drawCircle(center, radius, disc);
+    canvas.drawCircle(center, radius * .32, disc..color = style.onSignal);
+  }
+
+  /// Keep the fractional fill on the last lit Shortwave bar.
+  void _paintBars(Canvas canvas, Size track, double filled) {
+    final count = compact ? 18 : 36;
+    final step = track.width / count;
+    final gap = math.min(step * .4, compact ? 2.0 : 2.4);
+    final active = Paint()..color = style.signal;
+    final inactive = Paint()..color = style.outlineStrong;
     canvas.skew(-.13, 0);
     for (var i = 0; i < count; i++) {
       final height = track.height * (.2 + .8 * i / (count - 1));
@@ -226,6 +260,5 @@ class _SignalBars extends SliderTrackShape with BaseSliderTrackShape {
         canvas.restore();
       }
     }
-    canvas.restore();
   }
 }

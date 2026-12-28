@@ -16,6 +16,7 @@ import 'package:bassdrive_radio/ui/theme/app_theme_tokens.dart';
 import 'package:bassdrive_radio/utils/platform_utils.dart';
 import 'package:bassdrive_radio/utils/theme.dart';
 import 'package:bassdrive_radio/widgets/action_strip.dart';
+import 'package:bassdrive_radio/widgets/broadcast_schedule.dart';
 import 'package:bassdrive_radio/widgets/episode_list_item.dart';
 import 'package:bassdrive_radio/widgets/full_player.dart';
 import 'package:bassdrive_radio/widgets/mini_player.dart';
@@ -77,7 +78,7 @@ void main() {
       expect(tester.getCenter(find.text('Bassdrive')).dy,
           closeTo(menu.center.dy, 1));
       expect(find.text('Ready'), findsNothing);
-      expect(find.text('On air'), findsNothing);
+      expect(find.textContaining('ON AIR'), findsNothing);
       expect(find.text('Paused'), findsNothing);
     }
   });
@@ -206,7 +207,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('Up next'), findsOneWidget);
+    expect(find.textContaining('UP NEXT'), findsOneWidget);
     expect(find.text('Test broadcast'), findsOneWidget);
     await tester.tap(find.byTooltip('Broadcast schedule'));
     await tester.pumpAndSettle();
@@ -242,6 +243,59 @@ void main() {
 
     expect(find.text('Broadcast schedule'), findsOneWidget);
     expect(find.text('Brighton, UK'), findsOneWidget);
+  });
+
+  testWidgets('Jacket aligns the schedule and volume in a narrow Mac window',
+      (tester) async {
+    PlatformUtils.debugIsDesktopOverride = true;
+    addTearDown(() => PlatformUtils.debugIsDesktopOverride = null);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 898);
+    addTearDown(tester.view.reset);
+    final player = _FakeAudioPlayerService(isLive: true)..volume = .68;
+    final start = DateTime.now().add(const Duration(hours: 1));
+    const show = 'The Prague Connection';
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.darkTheme,
+      home: FullPlayer(
+        playerService: player,
+        storageService: StorageService(),
+        liveStreamUrl: 'https://example.com/live',
+        schedule: [
+          ScheduledShow(
+              name: show,
+              start: start,
+              end: start.add(const Duration(hours: 2))),
+        ],
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final broadcast = find.byType(UpcomingBroadcast);
+    final cover = tester.getRect(
+        find.descendant(of: broadcast, matching: find.byType(PlayerHeroCover)));
+    final arrow = tester.getRect(find.byIcon(Icons.chevron_right_rounded));
+    final volume = tester.getRect(find.byType(VolumeControl));
+    expect(cover.left, volume.left);
+    expect(arrow.right, volume.right);
+    expect(cover.center.dx, tester.getCenter(find.byTooltip('Mute')).dx);
+    expect(tester.getCenter(broadcast).dx, volume.center.dx);
+    expect(find.text('68 %'), findsOneWidget);
+
+    final track = tester.getRect(find.byType(Slider));
+    await tester.tapAt(track.centerLeft + const Offset(1, 0));
+    await tester.pump();
+    expect(player.volume, 0);
+    await tester.tapAt(track.centerRight - const Offset(1, 0));
+    await tester.pump();
+    expect(player.volume, 1);
+    expect(find.text('100 %'), findsOneWidget);
+
+    PlatformUtils.debugIsDesktopOverride = false;
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pump();
+    expect(find.byType(VolumeControl), findsNothing);
+    expect(broadcast, findsOneWidget);
   });
 
   for (final mini in [false, true]) {

@@ -150,47 +150,63 @@ class _UpcomingBroadcastState extends State<UpcomingBroadcast> {
         ]),
       );
     }
+    final style = context.appStyle;
     final theme = Theme.of(context).textTheme;
+    final shortTime = MediaQuery.sizeOf(context).width < 500 &&
+        !isFallbackOnAir &&
+        localDay(now) == localDay(primary.start.toLocal());
+    final time =
+        shortTime ? _formatTime(context, primary.start.toLocal()) : timeMeta;
+    const shape = RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(AppRadii.lg)));
     return Tooltip(
-        message: widget.onTap != null ? 'Broadcast schedule' : '',
+      message: widget.onTap != null ? 'Broadcast schedule' : '',
+      child: Material(
+        color: style.surface,
+        shape: shape,
         child: AppInkWell(
-            onTap: widget.onTap,
-            child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-                child: Row(children: [
-                  PlayerHeroCover(name: match?.name ?? primary.name, size: 46),
-                  const SizedBox(width: 12),
-                  Expanded(
-                      flex: 2,
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(kickerLabel,
-                                style: theme.bodySmall?.copyWith(
-                                    color: context.appStyle.textSecondary)),
-                            Text(showLabel,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.titleMedium),
-                          ])),
-                  const SizedBox(width: 6),
-                  Flexible(
-                      child: Text(
-                          MediaQuery.sizeOf(context).width < 500 &&
-                                  !isFallbackOnAir &&
-                                  localDay(now) ==
-                                      localDay(primary.start.toLocal())
-                              ? _formatTime(context, primary.start.toLocal())
-                              : timeMeta,
-                          semanticsLabel: timeMeta,
-                          textAlign: TextAlign.end,
-                          style: theme.bodySmall?.copyWith(
-                              color: context.appStyle.textSecondary,
-                              fontFeatures: AppStyle.tabular))),
-                  if (widget.onTap != null)
-                    Icon(Icons.chevron_right_rounded,
-                        size: 20, color: context.appStyle.textSecondary),
-                ]))));
+          shape: shape,
+          onTap: widget.onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(children: [
+              PlayerHeroCover(name: match?.name ?? primary.name, size: 46),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text.rich(
+                      TextSpan(children: [
+                        TextSpan(
+                          text: kickerLabel.toUpperCase(),
+                          style: style.kicker(size: 10.5, color: style.signal),
+                        ),
+                        TextSpan(text: '  ·  $time'),
+                      ]),
+                      semanticsLabel: '$kickerLabel, $timeMeta',
+                      style: theme.labelMedium
+                          ?.copyWith(fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(showLabel,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.titleMedium?.copyWith(fontSize: 16)),
+                  ],
+                ),
+              ),
+              if (widget.onTap != null) ...[
+                const SizedBox(width: 8),
+                Icon(Icons.chevron_right_rounded,
+                    size: 22, color: style.textSecondary),
+              ],
+            ]),
+          ),
+        ),
+      ),
+    );
   }
 }
 

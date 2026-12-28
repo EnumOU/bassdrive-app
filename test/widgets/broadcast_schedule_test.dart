@@ -89,7 +89,7 @@ void main() {
         ),
       );
 
-      expect(find.text('Up next'), findsOneWidget);
+      expect(find.textContaining('UP NEXT'), findsOneWidget);
       expect(find.text('Eastside Sessions +1'), findsOneWidget);
       expect(tester.widget<PlayerHeroCover>(find.byType(PlayerHeroCover)).name,
           'The Eastside Sessions - DJ One');
@@ -97,6 +97,49 @@ void main() {
 
       await tester.tap(find.text('Eastside Sessions +1'));
       expect(tapped, 1);
+    });
+
+    testWidgets('narrow Jacket puts the local time above even a long title',
+        (tester) async {
+      final now = DateTime(2026, 12, 3, 18, 15);
+      const title = 'The Prague Connection with special guests from London';
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.darkTheme,
+        home: Scaffold(
+          body: MediaQuery(
+            data: const MediaQueryData(
+                size: Size(320, 568),
+                alwaysUse24HourFormat: true,
+                textScaler: TextScaler.linear(1.8)),
+            child: SizedBox(
+              width: 280,
+              child: UpcomingBroadcast(
+                clock: () => now,
+                schedule: [
+                  ScheduledShow(
+                      name: title,
+                      start: DateTime(2026, 12, 3, 19),
+                      end: DateTime(2026, 12, 3, 21)),
+                ],
+                onTap: () {},
+              ),
+            ),
+          ),
+        ),
+      ));
+
+      final meta = find.textContaining('19:00');
+      expect(
+          tester.widget<Text>(meta).semanticsLabel, 'Up next, 19:00 · in 45m');
+      expect(find.textContaining('in 45m'), findsNothing);
+      final label = tester.getRect(meta);
+      final name = tester.getRect(find.text(title));
+      expect(label.left, name.left);
+      expect(label.bottom, lessThan(name.top));
+      expect(
+          name.right,
+          lessThan(
+              tester.getTopLeft(find.byIcon(Icons.chevron_right_rounded)).dx));
     });
 
     testWidgets('falls back to ON AIR when only a live slot remains',
@@ -123,7 +166,7 @@ void main() {
         ),
       );
 
-      expect(find.text('On air'), findsOneWidget);
+      expect(find.textContaining('ON AIR'), findsOneWidget);
       expect(find.text('Final Broadcast'), findsOneWidget);
       expect(find.textContaining('until'), findsOneWidget);
     });
@@ -150,7 +193,7 @@ void main() {
       );
 
       expect(find.text('Finished Show'), findsNothing);
-      expect(find.text('UP NEXT'), findsNothing);
+      expect(find.textContaining('UP NEXT'), findsNothing);
     });
   });
 

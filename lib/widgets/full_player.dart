@@ -698,23 +698,34 @@ class _FullPlayerState extends State<FullPlayer> {
     }
     final open = _openArchive(state, episode);
 
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final footer = Column(mainAxisSize: MainAxisSize.min, children: [
-      if (episode != null)
-        _actions(episode)
-      else if (widget.schedule.isNotEmpty)
-        UpcomingBroadcast(
-          schedule: widget.schedule,
-          showIndex: widget.showIndex?.value,
-          archiveShows: widget.archiveShows,
-          onTap: () => widget.openBroadcastSchedule(context),
-        ),
-      if (PlatformUtils.supportsVolumeControl)
-        SizedBox(
-          width: screenWidth >= 720 ? 260 : 220,
-          child: VolumeControl(playerService: player),
-        ),
-    ]);
+    final footerWidth =
+        (MediaQuery.sizeOf(context).width * .9).clamp(0.0, 400.0);
+    final footer = Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: AppSpacing.xs,
+      children: [
+        if (episode != null)
+          _actions(episode)
+        else if (widget.schedule.isNotEmpty)
+          SizedBox(
+            width: footerWidth,
+            child: UpcomingBroadcast(
+              schedule: widget.schedule,
+              showIndex: widget.showIndex?.value,
+              archiveShows: widget.archiveShows,
+              onTap: () => widget.openBroadcastSchedule(context),
+            ),
+          ),
+        if (PlatformUtils.supportsVolumeControl)
+          SizedBox(
+            width: footerWidth,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+              child: VolumeControl(playerService: player),
+            ),
+          ),
+      ],
+    );
     final view = LayoutBuilder(builder: (context, bounds) {
       final scale =
           PlayerLayoutScale.forViewport(bounds.maxWidth, bounds.maxHeight);
