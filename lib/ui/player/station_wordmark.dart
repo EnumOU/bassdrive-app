@@ -20,11 +20,11 @@ class StationWordmark extends StatelessWidget {
       );
 }
 
-/// The app icon's equalizer without the underline, for small sleeve imprints.
+/// The station's equalizer without the lettering, for small sleeve imprints.
 class StationEqualizer extends CustomPainter {
   const StationEqualizer(this.color);
   final Color color;
-  static const _levels = [3, 5, 7, 6, 4, 3, 2, 3, 5, 4, 2, 1, 2, 3];
+  static const _levels = [6, 7, 7, 6, 5, 4, 3, 2, 1, 1, 1, 2, 3, 4];
 
   @override
   void paint(Canvas canvas, Size size) {
