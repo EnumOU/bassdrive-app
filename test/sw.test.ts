@@ -12,11 +12,18 @@ test("upgrade preserves other caches and serves the shell offline", async () => 
   const current = "bassdrive-static-__BUILD_VERSION__";
   const names = new Set([current, "bassdrive-static-old", "bassdrive-api-v1", "other"]);
   const origin = "https://example.org";
+  const cached = new Set<string>();
   runInNewContext(readFileSync(new URL("../web/sw.js", import.meta.url), "utf8"), {
     URL,
+    Request: class extends Request {
+      constructor(path: string, init?: RequestInit) {
+        super(new URL(path, origin), init);
+      }
+    },
     self: {
       addEventListener: handlers.set.bind(handlers),
       clients: { claim() {} },
+      skipWaiting() {},
       location: { origin },
     },
     caches: {
@@ -24,13 +31,21 @@ test("upgrade preserves other caches and serves the shell offline", async () => 
       delete: async (name: string) => names.delete(name),
       open: async (name: string) => {
         assert.equal(name, current);
-        return { match: async (key: string) => key === "index.html" ? "shell" : null };
+        return {
+          add: async (request: Request) => cached.add(request.url),
+          match: async (key: string) => key === "index.html" ? "shell" : null,
+        };
       },
     },
     fetch: async () => { throw new Error("offline"); },
   });
   const pending: Promise<unknown>[] = [];
   const waitUntil = (promise: Promise<unknown>) => { pending.push(promise); };
+  handlers.get("install")!({ waitUntil });
+  await Promise.all(pending);
+  for (const asset of ["bassdrive", "icon", "shortwave"]) {
+    assert.ok(cached.has(origin + "/assets/assets/icon/" + asset + ".png"));
+  }
   handlers.get("activate")!({ waitUntil });
   await Promise.all(pending);
   assert.deepEqual([...names], [current, "other"]);

@@ -11,7 +11,7 @@
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="Stream Bassdrive 24/7 Drum &amp; Bass radio and archived shows.">
-  <meta name="theme-color" content="#101918">
+  <meta name="theme-color" content="#10161C">
 
   <!-- iOS / PWA meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -31,7 +31,7 @@
   <link rel="manifest" href="manifest.json">
   <style>
     html, body {
-      background-color: #101918;
+      background-color: #10161C;
       margin: 0;
       padding: 0;
       width: 100%;
@@ -58,11 +58,11 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background-color: #101918;
+      background-color: #10161C;
     }
 
     /* Real opaque fixed strip at the top edge so iOS 26 WebKit's status-bar
-       color sampler picks up solid #101918 instead of blurring canvas pixels. */
+       color sampler picks up solid #10161C instead of blurring canvas pixels. */
     #status-bar-cap {
       display: none;
       position: fixed;
@@ -70,7 +70,7 @@
       left: 0;
       width: 100%;
       height: 8px;
-      background-color: #101918;
+      background-color: #10161C;
       pointer-events: none;
       z-index: 1;
     }
@@ -98,10 +98,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 18px;
-      background-color: #101918;
-      color: #F0F8F6;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+      background-color: #10161C;
       transition: opacity 220ms ease-out;
     }
 
@@ -110,33 +107,9 @@
       pointer-events: none;
     }
 
-    .splash-levels {
-      width: 64px;
-      height: 64px;
-      animation: splash-pulse 1.4s ease-in-out infinite;
-    }
-
-    .splash-title {
-      font-size: 26px;
-      font-weight: 600;
-      letter-spacing: -0.035em;
-      margin: 0;
-    }
-
-    .splash-kicker {
-      font-size: 14px;
-      font-weight: 500;
-      color: #ADBFBA;
-      margin: 0;
-    }
-
-    @keyframes splash-pulse {
-      0%, 100% { transform: scale(1); }
-      50% { transform: scale(1.035); }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .splash-levels { animation: none; }
+    #splash img {
+      width: min(220px, 65vw);
+      height: auto;
     }
   </style>
 </head>
@@ -145,11 +118,7 @@
   <div id="status-bar-cap" aria-hidden="true"></div>
   <div id="safe-area-probe" aria-hidden="true"></div>
   <div id="splash" aria-label="Loading Bassdrive Radio">
-    <svg class="splash-levels" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <path fill="#B5E5D5" transform="translate(9) skewX(-8)" d="M4 43h14v34H4zM28 22h14v76H28zM52 5h14v110H52zM76 22h14v76H76zM100 43h14v34h-14z"/>
-    </svg>
-    <p class="splash-title">Bassdrive</p>
-    <p class="splash-kicker">24/7 Drum &amp; Bass</p>
+    <img src="assets/assets/icon/bassdrive.png" width="440" height="148" alt="Bassdrive">
   </div>
 
   <script>
@@ -158,7 +127,7 @@
 
       window.__bassdriveSetDesign = function (name) {
         const shortwave = name === 'shortwave';
-        const background = shortwave ? '#151413' : '#101918';
+        const background = shortwave ? '#0C1015' : '#10161C';
         document.querySelector('link[rel=icon]').href = shortwave ? 'favicon-shortwave.png' : 'favicon.png';
         document.querySelector('link[rel=apple-touch-icon]').href =
           shortwave ? 'assets/assets/icon/shortwave.png' : 'icons/Icon-192.png';

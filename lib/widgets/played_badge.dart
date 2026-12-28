@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/episode.dart';
 import '../services/storage_service.dart';
-import '../ui/player/shortwave_wordmark.dart';
+import '../ui/player/station_wordmark.dart';
 import '../ui/theme/app_theme_tokens.dart';
 import 'listenable_selector.dart';
 

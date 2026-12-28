@@ -23,7 +23,7 @@ import 'package:bassdrive_radio/services/sync/sync_record.dart';
 import 'package:bassdrive_radio/ui/player/horizon_painter.dart';
 import 'package:bassdrive_radio/ui/player/player_hero_cover.dart';
 import 'package:bassdrive_radio/ui/player/show_art.dart';
-import 'package:bassdrive_radio/ui/player/shortwave_wordmark.dart';
+import 'package:bassdrive_radio/ui/player/station_wordmark.dart';
 import 'package:bassdrive_radio/utils/platform_utils.dart';
 import 'package:bassdrive_radio/utils/theme.dart';
 import 'package:bassdrive_radio/utils/app_safe_area.dart';
@@ -1570,7 +1570,7 @@ void main() {
     await tester.pumpWidget(_archiveTestApp(_RefreshApiService(data, data)));
     await tester.pumpAndSettle();
 
-    final logo = find.byType(ShortwaveWordmark);
+    final logo = find.byType(StationWordmark);
     final playerLogo =
         find.descendant(of: find.byType(FullPlayer), matching: logo);
     expect(logo, findsOneWidget);

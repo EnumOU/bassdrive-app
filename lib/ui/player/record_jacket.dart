@@ -49,15 +49,15 @@ class _Vinyl extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     const sheen = SweepGradient(colors: [
-      Color(0xff263b3d),
-      Color(0xff0f1c1e),
-      Color(0xff3e5557),
-      Color(0xff0a1216),
-      Color(0xff233237),
-      Color(0xff0d1b20),
-      Color(0xff415258),
-      Color(0xff0d191c),
-      Color(0xff263b3d),
+      Color(0xff243849),
+      Color(0xff0B1520),
+      Color(0xff435C70),
+      Color(0xff090D13),
+      Color(0xff1D2F41),
+      Color(0xff0E1828),
+      Color(0xff3A5266),
+      Color(0xff0B1520),
+      Color(0xff243849),
     ], stops: [
       0,
       .085,
@@ -77,7 +77,7 @@ class _Vinyl extends CustomPainter {
       ..shader = null
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.3
-      ..color = const Color(0xff496261);
+      ..color = const Color(0xff436070);
     canvas.drawCircle(rect.center, r - .7, paint);
     paint
       ..strokeWidth = .85

@@ -18,7 +18,7 @@ class AppTheme {
       secondaryContainer: style.surfaceOverlay,
       onSecondaryContainer: style.textPrimary,
       tertiary: style.onAir,
-      onTertiary: style.isShortwave ? style.textPrimary : style.onSignal,
+      onTertiary: style.onSignal,
       tertiaryContainer: style.onAirSurface,
       onTertiaryContainer: style.onAir,
       surface: style.surface,

@@ -25,50 +25,41 @@ class AppStyle extends ThemeExtension<AppStyle> {
   AppStyle lerp(AppStyle? other, double t) =>
       other == null || t < .5 ? this : other;
 
-  Color get signal =>
-      isShortwave ? const Color(0xFFFFCE48) : const Color(0xFFB5E5D5);
-  Color get signalPressed =>
-      isShortwave ? const Color(0xFFE6BC2E) : const Color(0xFF99CDBB);
-  Color get signalGlow =>
-      isShortwave ? const Color(0x40FFCE48) : const Color(0x40B5E5D5);
-  Color get signalSurface =>
-      isShortwave ? const Color(0x1FFFCE48) : const Color(0x1FB5E5D5);
+  Color get signal => const Color(0xFF8CD2F4);
+  Color get signalPressed => const Color(0xFF2898CE);
+  Color get signalGlow => signal.withAlpha(0x40);
+  Color get signalSurface => signal.withAlpha(0x1F);
   Color get onSignal =>
-      isShortwave ? const Color(0xFF1A1405) : const Color(0xFF0E231D);
+      isShortwave ? const Color(0xFF031422) : const Color(0xFF071622);
 
-  Color get onAir =>
-      isShortwave ? const Color(0xFFFF654E) : const Color(0xFFA4D6C6);
-  Color get onAirGlow =>
-      isShortwave ? const Color(0x40FF654E) : const Color(0x40A4D6C6);
-  Color get onAirSurface =>
-      isShortwave ? const Color(0x22FF654E) : const Color(0x22A4D6C6);
+  Color get onAir => isShortwave ? const Color(0xFF76CAFF) : signal;
+  Color get onAirGlow => onAir.withAlpha(0x40);
+  Color get onAirSurface => onAir.withAlpha(0x22);
 
   Color get backgroundDeep =>
-      isShortwave ? const Color(0xFF121110) : const Color(0xFF0D1514);
+      isShortwave ? const Color(0xFF080C11) : const Color(0xFF0A0F14);
   Color get background =>
-      isShortwave ? const Color(0xFF151413) : const Color(0xFF101918);
+      isShortwave ? const Color(0xFF0C1015) : const Color(0xFF10161C);
   Color get surface =>
-      isShortwave ? const Color(0xFF242321) : const Color(0xFF1B2B28);
+      isShortwave ? const Color(0xFF19232E) : const Color(0xFF1A2631);
   Color get surfaceRaised =>
-      isShortwave ? const Color(0xFF302E2B) : const Color(0xFF263B36);
+      isShortwave ? const Color(0xFF203240) : const Color(0xFF223949);
   Color get surfaceOverlay =>
-      isShortwave ? const Color(0xFF3D3935) : const Color(0xFF324B46);
+      isShortwave ? const Color(0xFF2F4758) : const Color(0xFF314957);
 
   Color get textPrimary =>
-      isShortwave ? const Color(0xFFFFF9ED) : const Color(0xFFF0F8F6);
-  Color get hover =>
-      isShortwave ? const Color(0x14FFF9ED) : const Color(0x14F0F8F6);
-  Color get pressed =>
-      isShortwave ? const Color(0x24FFF9ED) : const Color(0x24F0F8F6);
+      isShortwave ? const Color(0xFFF6F9FC) : const Color(0xFFF4F8FA);
+  Color get hover => textPrimary.withAlpha(0x14);
+  Color get pressed => textPrimary.withAlpha(0x24);
   Color get textSecondary =>
-      isShortwave ? const Color(0xFFC4BFB7) : const Color(0xFFADBFBA);
+      isShortwave ? const Color(0xFFB3C2CE) : const Color(0xFFB5C3CF);
   Color get textMuted =>
-      isShortwave ? const Color(0xFFA9A49D) : const Color(0xFF98ADA8);
+      isShortwave ? const Color(0xFF9EAFBE) : const Color(0xFF98ACBB);
 
   Color get outline =>
-      isShortwave ? const Color(0xFF383532) : const Color(0xFF263330);
+      isShortwave ? const Color(0xFF273440) : const Color(0xFF25323F);
   Color get outlineStrong =>
-      isShortwave ? const Color(0xFF514D47) : const Color(0xFF405450);
+      isShortwave ? const Color(0xFF3C5062) : const Color(0xFF435968);
   Color get success => const Color(0xFF8FD9A8);
   Color get error => const Color(0xFFFF7A7A);
 
@@ -215,9 +206,6 @@ class AppMotion {
   static const Duration quick = Duration(milliseconds: 140);
   static const Duration regular = Duration(milliseconds: 260);
   static const Duration emphasis = Duration(milliseconds: 420);
-
-  /// One beat at 174 BPM, the drum & bass reference tempo.
-  static const Duration beat = Duration(microseconds: 344828);
 
   static const Curve entranceCurve = Curves.easeOutCubic;
   static const Curve exitCurve = Curves.easeInCubic;

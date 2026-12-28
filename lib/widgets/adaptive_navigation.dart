@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../ui/player/shortwave_wordmark.dart';
+import '../ui/player/station_wordmark.dart';
 import '../ui/theme/app_theme_tokens.dart';
 import '../ui/theme/component_theme_extensions.dart';
 import '../ui/theme/interaction.dart';
@@ -96,11 +96,9 @@ class AdaptiveNavigation extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 12, vertical: 24),
                     children: [
-                      Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 4, 12, 32),
-                          child: ShortwaveWordmark(
-                              isPlaying: isAudioPlaying,
-                              size: shortwave ? 30 : 22)),
+                      const Padding(
+                          padding: EdgeInsets.fromLTRB(12, 4, 12, 32),
+                          child: Center(child: StationWordmark(width: 152))),
                       for (final item in destinations)
                         _destination(context, item, chrome),
                       if (!shortwave && sidebarActions.isNotEmpty)

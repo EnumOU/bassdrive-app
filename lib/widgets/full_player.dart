@@ -316,6 +316,10 @@ class _FullPlayerState extends State<FullPlayer> {
         message: stationDonationTooltip,
         child: TextButton(
           onPressed: () => donateToBassdrive(context),
+          style: TextButton.styleFrom(
+            minimumSize: const Size(54, 46),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+          ),
           child: const Text('Donate'),
         ),
       );
@@ -477,10 +481,10 @@ class _FullPlayerState extends State<FullPlayer> {
                       style: context.appStyle
                           .kicker(color: context.appStyle.textPrimary)))
             else if (!widget.hasSidebar)
-              Expanded(
-                  child: ShortwaveWordmark(
-                      isPlaying: state.isPlaying,
-                      accent: context.appStyle.textPrimary)),
+              const Expanded(
+                  child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: StationWordmark(width: 144))),
             if (episode != null && liveUrl != null)
               Expanded(
                 flex: 5,
@@ -592,25 +596,26 @@ class _FullPlayerState extends State<FullPlayer> {
     );
   }
 
-  Widget _header(PlayerViewState state, Episode? episode) => Row(children: [
-        SizedBox.square(
-            dimension: 48,
-            child: widget.schedule.isEmpty
-                ? null
-                : IconButton(
-                    tooltip: 'Open schedule',
-                    icon: Icon(Icons.calendar_today_outlined,
-                        size: 20, color: context.appStyle.textSecondary),
-                    onPressed: () => widget.openBroadcastSchedule(context))),
-        Expanded(
-            child: Center(
-                child: !widget.hasSidebar
-                    ? ShortwaveWordmark(isPlaying: state.isPlaying, size: 19)
-                    : null)),
-        if (!widget.hasSidebar && episode == null) _donateButton(),
-        _menu(
-            episode: episode, link: episode?.streamUrl ?? widget.liveStreamUrl)
-      ]);
+  Widget _header(Episode? episode) => SizedBox(
+        height: 48,
+        child: NavigationToolbar(
+          middleSpacing: 8,
+          leading: widget.schedule.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Open schedule',
+                  icon: Icon(Icons.calendar_today_outlined,
+                      size: 20, color: context.appStyle.textSecondary),
+                  onPressed: () => widget.openBroadcastSchedule(context)),
+          middle: widget.hasSidebar ? null : const StationWordmark(width: 142),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (!widget.hasSidebar && episode == null) _donateButton(),
+            _menu(
+                episode: episode,
+                link: episode?.streamUrl ?? widget.liveStreamUrl)
+          ]),
+        ),
+      );
 
   Widget _source(PlayerViewState state, Episode? episode) {
     final label = Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -781,7 +786,7 @@ class _FullPlayerState extends State<FullPlayer> {
               Padding(
                   padding:
                       EdgeInsets.symmetric(horizontal: 12, vertical: gap * .5),
-                  child: _header(state, episode)),
+                  child: _header(episode)),
               Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: controls),

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme_tokens.dart';
 import 'show_art.dart';
+import 'station_wordmark.dart';
 
 part 'episode_landscapes.dart';
 part 'sleeve_painter.dart';
@@ -103,14 +104,16 @@ class HorizonPainter extends CustomPainter {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          const Color(0xbb151413),
+          const Color(0xf4091019),
+          const Color(0xbe09111e),
           Colors.transparent,
           Colors.transparent,
           AppStyle.shortwave.background
         ],
         stops: [
           0,
-          (topInset + height * .38) / size.height,
+          (topInset + height * .15) / size.height,
+          (topInset + height * .43) / size.height,
           (topInset + height * .68) / size.height,
           1
         ],

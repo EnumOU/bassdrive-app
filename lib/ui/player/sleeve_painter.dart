@@ -153,16 +153,13 @@ Float32List _paperGrain() {
 void _printFinish(Canvas canvas, Size size, ShowArt art, bool small) {
   canvas.scale(size.width / 900, size.height / 900);
   final ink = Paint()..color = const Color(0xfffffdf1);
-  canvas.save();
-  canvas.translate(74, 76);
-  canvas.skew(-.17, 0);
-  for (var i = -2; i <= 2; i++) {
-    canvas.drawRect(
-        Rect.fromCenter(
-            center: Offset(i * 14, 0), width: 9, height: 66 - i.abs() * 20),
-        ink);
+  // Don't reduce the individual blocks to noise in mini-player thumbnails.
+  if (size.width > 84) {
+    canvas.save();
+    canvas.translate(43, 45);
+    const StationEqualizer(Colors.white).paint(canvas, const Size(166, 39));
+    canvas.restore();
   }
-  canvas.restore();
   if (small) return;
   final id = (art.seed % 99 + 1).toString().padLeft(2, '0');
   final label = TextPainter(

@@ -11,6 +11,7 @@ const PRECACHE_URLS = [
   'manifest.json',
   'favicon.png',
   'favicon-shortwave.png',
+  'assets/assets/icon/bassdrive.png',
   'assets/assets/icon/icon.png',
   'assets/assets/icon/shortwave.png',
   'icons/Icon-192.png',

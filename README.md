@@ -48,4 +48,4 @@ The service worker test uses Node.js 22.6 or later. It checks offline access and
 
 ## License
 
-The project retains its [MIT license](LICENSE). The bundled Big Shoulders and Instrument Sans fonts each include a SIL Open Font License in [assets/google_fonts](assets/google_fonts). This repository includes the player code and app icons. Streams, recordings and third-party branding retain their respective owners’ rights.
+The project retains its [MIT license](LICENSE). The bundled Big Shoulders and Instrument Sans fonts each include a SIL Open Font License in [assets/google_fonts](assets/google_fonts). The player includes its own equalizer artwork and lettering. The station’s branding, streams and recordings remain the property of their respective owners.

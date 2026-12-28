@@ -32,7 +32,7 @@ class SunsetLandscape extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [AppStyle.shortwave.background, Color(0xff472115)],
+                colors: [AppStyle.shortwave.background, Color(0xff123B5B)],
               ),
             ),
           ),
@@ -49,13 +49,13 @@ class SunsetLandscape extends StatelessWidget {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Color(0xffffeb98),
+                    Color(0xffE6F7FF),
                     AppStyle.shortwave.signal,
-                    Color(0xffff8429)
+                    Color(0xff2898CE)
                   ],
                 ),
                 boxShadow: [
-                  BoxShadow(color: Color(0x80ff7626), blurRadius: 24),
+                  BoxShadow(color: Color(0x802898CE), blurRadius: 24),
                 ],
               ),
             ),
@@ -78,8 +78,8 @@ class _Ridges extends CustomPainter {
   final int tabCount;
 
   static final _colors = [
-    Color(0xffac4823),
-    Color(0xff6f2a17),
+    Color(0xff236597),
+    Color(0xff123757),
     AppStyle.shortwave.background
   ];
 

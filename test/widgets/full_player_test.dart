@@ -8,6 +8,7 @@ import 'package:bassdrive_radio/services/audio_player_service.dart';
 import 'package:bassdrive_radio/services/download_service.dart';
 import 'package:bassdrive_radio/services/storage_service.dart';
 import 'package:bassdrive_radio/ui/player/player_hero_cover.dart';
+import 'package:bassdrive_radio/ui/player/station_wordmark.dart';
 import 'package:bassdrive_radio/ui/player/timeline_progress_row.dart';
 import 'package:bassdrive_radio/ui/player/track_meta_block.dart';
 import 'package:bassdrive_radio/ui/player/transport_cluster.dart';
@@ -75,11 +76,55 @@ void main() {
       final menu = tester.getRect(find.byTooltip('Player options'));
       expect(menu.top, inInclusiveRange(62, 76));
       expect(sleeve.top, greaterThan(menu.bottom));
-      expect(tester.getCenter(find.text('Bassdrive')).dy,
-          closeTo(menu.center.dy, 1));
+      final logo = tester.getRect(find.byType(StationWordmark));
+      expect(logo.center.dy, closeTo(menu.center.dy, 1));
+      expect(logo.center.dx, closeTo(201, 1));
+      expect(logo.right, lessThan(tester.getRect(find.text('Donate')).left));
       expect(find.text('Ready'), findsNothing);
       expect(find.textContaining('ON AIR'), findsNothing);
       expect(find.text('Paused'), findsNothing);
+    }
+  });
+
+  testWidgets('station logo fits beside live controls on narrow phones',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final start = DateTime.now();
+    for (final style in [AppStyle.jacket, AppStyle.shortwave]) {
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.forStyle(style),
+        home: MediaQuery(
+          data: const MediaQueryData(
+              size: Size(320, 720), textScaler: TextScaler.linear(1.8)),
+          child: FullPlayer(
+            playerService: _FakeAudioPlayerService(isLive: true),
+            storageService: StorageService(),
+            liveStreamUrl: 'https://example.com/live',
+            schedule: [
+              ScheduledShow(
+                  name: 'Evening session',
+                  start: start,
+                  end: start.add(const Duration(hours: 1)))
+            ],
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final mark = find.byType(StationWordmark);
+      final image = find.descendant(of: mark, matching: find.byType(Image));
+      expect(tester.widget<Image>(image).semanticLabel, 'Bassdrive');
+      final logo = tester.getRect(image);
+      expect(logo.width, greaterThan(0));
+      expect(logo.width / logo.height, closeTo(440 / 148, .01));
+      expect(logo.right, lessThan(tester.getRect(find.text('Donate')).left));
+      if (!style.isShortwave) {
+        expect(logo.left,
+            greaterThan(tester.getRect(find.byTooltip('Open schedule')).right));
+      }
+      expect(find.byTooltip('Player options').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
     }
   });
 
