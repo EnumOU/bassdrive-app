@@ -6,6 +6,7 @@ import '../services/storage_service.dart';
 import '../services/sync/app_sync_service.dart';
 import '../ui/theme/app_theme_tokens.dart';
 import '../ui/theme/interaction.dart';
+import '../utils/platform_utils.dart';
 import 'action_strip.dart';
 import 'design_picker.dart';
 import 'enum_support.dart';
@@ -20,114 +21,155 @@ extension EndOfEpisodeBehaviorLabel on EndOfEpisodeBehavior {
       };
 }
 
-Future<void> showSettingsSheet(
-  BuildContext context, {
-  required StorageService storageService,
-}) async {
-  // Changing the design can move the player out of the desktop sidebar.
-  final navigator = Navigator.of(context);
-  final openStats = await showModalBottomSheet<bool>(
+/// Keep the dismiss button visible while a short window scrolls the controls.
+Future<T?> showPlayerSheet<T>({
+  required BuildContext context,
+  required String title,
+  required WidgetBuilder builder,
+  Color? backgroundColor,
+}) {
+  final mac = PlatformUtils.isMacOS;
+  Widget content(BuildContext context) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(bottom: AppSpacing.md),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!mac)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md, 0, AppSpacing.md, AppSpacing.sm),
+                  child: Text(title, style: context.appStyle.display(size: 28)),
+                ),
+              builder(context),
+            ],
+          ),
+        ),
+      );
+  if (mac) {
+    return showDialog<T>(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: context.appStyle.surface,
+        insetPadding: const EdgeInsets.all(18),
+        constraints: const BoxConstraints(maxWidth: 516),
+        clipBehavior: Clip.antiAlias,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 10, 10, 6),
+            child: Row(children: [
+              Expanded(
+                  child:
+                      Text(title, style: context.appStyle.display(size: 24))),
+              const CloseButton(),
+            ]),
+          ),
+          Flexible(child: content(context)),
+        ]),
+      ),
+    );
+  }
+  return showModalBottomSheet<T>(
     context: context,
+    backgroundColor: backgroundColor,
     showDragHandle: true,
     useSafeArea: true,
     isScrollControlled: true,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.xl)),
     ),
-    builder: (context) => SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.only(bottom: AppSpacing.md),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                0,
-                AppSpacing.md,
-                AppSpacing.sm,
-              ),
-              child:
-                  Text('Settings', style: context.appStyle.display(size: 28)),
-            ),
-            DesignPicker(storage: storageService),
-            if (DownloadService.isSupported)
-              ValueListenableBuilder<bool>(
-                valueListenable: storageService.autoDownloadListenable,
-                builder: (context, enabled, _) => InteractionLayer(
-                    inset:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    child: SwitchListTile(
-                      hoverColor: Colors.transparent,
-                      title: const Text('Auto-cache played episodes'),
-                      value: enabled,
-                      onChanged: storageService.setAutoDownloadEnabled,
-                      activeThumbColor: context.appStyle.onSignal,
-                      activeTrackColor: context.appStyle.signal,
-                    )),
-              ),
-            ValueListenableBuilder<EndOfEpisodeBehavior>(
-              valueListenable: storageService.endOfEpisodeBehaviorListenable,
-              builder: (context, behavior, _) => _EpisodeEndMenu(
-                behavior: behavior,
-                onSelected: storageService.setEndOfEpisodeBehavior,
-              ),
-            ),
-            InteractiveTile(
-              leading: const Icon(Icons.bar_chart),
-              title: const Text('Listening stats'),
-              onTap: () => Navigator.pop(context, true),
-            ),
-            InteractiveTile(
-              leading: const Icon(Icons.sync),
-              title: const Text('Sync across devices'),
-              onTap: () => showDialog<void>(
-                context: context,
-                builder: (context) => SyncSettingsDialog(
-                  service: AppSyncService.instance,
-                ),
-              ),
-            ),
-            const EnumSupport(),
-            Divider(color: context.appStyle.outline),
-            InteractiveTile(
-              leading: const Icon(Icons.history),
-              title: const Text('Clear listening progress'),
-              onTap: () => _confirmReset(
-                context,
-                title: 'Clear listening progress?',
-                message: storageService.syncState == null
-                    ? 'Remove all saved playback positions and completion history?'
-                    : 'Remove playback positions and completion history on all linked devices?',
-                action: storageService.clearAllProgress,
-              ),
-            ),
-            InteractiveTile(
-              leading: const Icon(Icons.delete_outline),
-              title: const Text('Clear all app state'),
-              iconColor: context.appStyle.error,
-              textColor: context.appStyle.error,
-              onTap: () => _confirmReset(
-                context,
-                title: 'Clear all app state?',
-                message: 'Clear saved settings, favourites, followed shows, '
-                    'and listening history on this device? '
-                    'Downloaded audio and the download list stay on this device.'
-                    '${storageService.syncState == null ? '' : ' This also disconnects sync.'}',
-                action: () async {
-                  final previous = storageService.design;
-                  await storageService.clearAllAppState();
-                  if (storageService.design == previous) return;
-                  await applyDesignIcon(
-                      context.mounted ? context : null, storageService.design);
-                },
-              ),
-            ),
-          ],
+    builder: content,
+  );
+}
+
+Future<void> showSettingsSheet(
+  BuildContext context, {
+  required StorageService storageService,
+}) async {
+  // Changing the design can move the player out of the desktop sidebar.
+  final navigator = Navigator.of(context);
+  final openStats = await showPlayerSheet<bool>(
+    context: context,
+    title: 'Settings',
+    builder: (context) => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DesignPicker(storage: storageService),
+        if (DownloadService.isSupported)
+          ValueListenableBuilder<bool>(
+            valueListenable: storageService.autoDownloadListenable,
+            builder: (context, enabled, _) => InteractionLayer(
+                inset: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                child: SwitchListTile(
+                  hoverColor: Colors.transparent,
+                  title: const Text('Auto-cache played episodes'),
+                  value: enabled,
+                  onChanged: storageService.setAutoDownloadEnabled,
+                  activeThumbColor: context.appStyle.onSignal,
+                  activeTrackColor: context.appStyle.signal,
+                )),
+          ),
+        ValueListenableBuilder<EndOfEpisodeBehavior>(
+          valueListenable: storageService.endOfEpisodeBehaviorListenable,
+          builder: (context, behavior, _) => _EpisodeEndMenu(
+            behavior: behavior,
+            onSelected: storageService.setEndOfEpisodeBehavior,
+          ),
         ),
-      ),
+        InteractiveTile(
+          leading: const Icon(Icons.bar_chart),
+          title: const Text('Listening stats'),
+          onTap: () => Navigator.pop(context, true),
+        ),
+        InteractiveTile(
+          leading: const Icon(Icons.sync),
+          title: const Text('Sync across devices'),
+          onTap: () => showDialog<void>(
+            context: context,
+            builder: (context) => SyncSettingsDialog(
+              service: AppSyncService.instance,
+            ),
+          ),
+        ),
+        const EnumSupport(),
+        Divider(color: context.appStyle.outline),
+        InteractiveTile(
+          leading: const Icon(Icons.history),
+          title: const Text('Clear listening progress'),
+          onTap: () => _confirmReset(
+            context,
+            title: 'Clear listening progress?',
+            message: storageService.syncState == null
+                ? 'Remove all saved playback positions and completion history?'
+                : 'Remove playback positions and completion history on all linked devices?',
+            action: storageService.clearAllProgress,
+          ),
+        ),
+        InteractiveTile(
+          leading: const Icon(Icons.delete_outline),
+          title: const Text('Clear all app state'),
+          iconColor: context.appStyle.error,
+          textColor: context.appStyle.error,
+          onTap: () => _confirmReset(
+            context,
+            title: 'Clear all app state?',
+            message: 'Clear saved settings, favourites, followed shows, '
+                'and listening history on this device? '
+                'Downloaded audio and the download list stay on this device.'
+                '${storageService.syncState == null ? '' : ' This also disconnects sync.'}',
+            action: () async {
+              final previous = storageService.design;
+              await storageService.clearAllAppState();
+              if (storageService.design == previous) return;
+              await applyDesignIcon(
+                  context.mounted ? context : null, storageService.design);
+            },
+          ),
+        ),
+      ],
     ),
   );
 

@@ -2,9 +2,18 @@ import Cocoa
 import FlutterMacOS
 
 class MainFlutterWindow: NSWindow {
+  private var library: FlutterMethodChannel?
+
+  @IBAction private func searchLibrary(_ sender: NSMenuItem) {
+    library?.invokeMethod("search", arguments: nil)
+  }
+
+  @IBAction private func showSettings(_ sender: NSMenuItem) {
+    library?.invokeMethod("settings", arguments: nil)
+  }
+
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
-    let windowFrame = self.frame
     styleMask.insert(.fullSizeContentView)
     titlebarAppearsTransparent = true
     titleVisibility = .hidden
@@ -12,9 +21,22 @@ class MainFlutterWindow: NSWindow {
     appearance = NSAppearance(named: .darkAqua)
     self.contentViewController = flutterViewController
     contentMinSize = NSSize(width: 400, height: 560)
-    self.setFrame(windowFrame, display: true)
+    let frameName = "BassdrivePlayer"
+    if !setFrameUsingName(frameName), let visible = (screen ?? NSScreen.main)?.visibleFrame {
+      let width = min(1240, max(contentMinSize.width, visible.width - 48))
+      let height = min(780, max(contentMinSize.height, visible.height - 36))
+      let initial = NSRect(
+        x: (visible.midX - width / 2).rounded(), y: (visible.midY - height / 2).rounded(),
+        width: width, height: height)
+      setFrame(initial, display: false)
+    }
+    setFrameAutosaveName(frameName)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
+
+    library = FlutterMethodChannel(
+      name: "io.maido.bassdrive/library",
+      binaryMessenger: flutterViewController.engine.binaryMessenger)
 
     let icons = FlutterMethodChannel(
       name: "io.maido.bassdrive/appIcon",

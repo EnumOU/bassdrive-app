@@ -8,6 +8,7 @@ import '../services/audio_player_service.dart';
 import '../services/storage_service.dart';
 import '../ui/theme/app_theme_tokens.dart';
 import '../ui/theme/interaction.dart';
+import '../utils/platform_utils.dart';
 import '../widgets/action_strip.dart';
 import '../widgets/archive_retry.dart';
 import '../widgets/episode_list_item.dart';
@@ -201,6 +202,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final mac = PlatformUtils.isMacOS;
     final uniqueShows = _favouriteShows.values.toList()
       ..sort((a, b) => a.name.compareTo(b.name));
     final canRetry =
@@ -211,17 +213,40 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
         title: const Text('Favourites'),
         actions: [
           if (!_isLoading && _allFavouriteEpisodes.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(right: AppSpacing.md),
-              child: Center(
-                child: Text(
-                  '${_filteredEpisodes.length} saved',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: context.appStyle.textSecondary,
+            if (mac)
+              PopupMenuButton<SortOption>(
+                tooltip: 'Sort favourites',
+                onSelected: _onSortChanged,
+                itemBuilder: (_) => [
+                  for (final sort in SortOption.values)
+                    CheckedPopupMenuItem(
+                        value: sort,
+                        checked: sort == _currentSort,
+                        child: Text(_getSortLabel(sort))),
+                ],
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.sort_rounded, size: 18),
+                    const SizedBox(width: 6),
+                    Text(_getSortLabel(_currentSort),
+                        style: theme.textTheme.titleSmall),
+                    const Icon(Icons.expand_more_rounded, size: 18),
+                  ]),
+                ),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.only(right: AppSpacing.md),
+                child: Center(
+                  child: Text(
+                    '${_filteredEpisodes.length} saved',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: context.appStyle.textSecondary,
+                    ),
                   ),
                 ),
               ),
-            ),
         ],
       ),
       body: _isLoading ||
@@ -255,7 +280,9 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                             controller: _searchController,
                             onChanged: _onSearchChanged,
                             decoration: InputDecoration(
-                              hintText: 'Search favourites...',
+                              hintText: mac
+                                  ? 'Search favourites (${_allFavouriteEpisodes.length})'
+                                  : 'Search favourites...',
                               prefixIcon: const Icon(Icons.search),
                               suffixIcon: _searchQuery.isNotEmpty
                                   ? IconButton(
@@ -268,28 +295,29 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                                   : null,
                             ),
                           ),
-                          const SizedBox(height: AppSpacing.sm),
-                          SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: Row(
-                              children: [
-                                Text(
-                                  'SORT',
-                                  style: context.appStyle.kicker(size: 10),
-                                ),
-                                const SizedBox(width: AppSpacing.xs),
-                                for (final sort in SortOption.values)
-                                  Padding(
-                                    padding: const EdgeInsets.only(right: 6),
-                                    child: _FilterPill(
-                                      label: _getSortLabel(sort),
-                                      isSelected: _currentSort == sort,
-                                      onTap: () => _onSortChanged(sort),
-                                    ),
+                          if (!mac) const SizedBox(height: AppSpacing.sm),
+                          if (!mac)
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: [
+                                  Text(
+                                    'SORT',
+                                    style: context.appStyle.kicker(size: 10),
                                   ),
-                              ],
+                                  const SizedBox(width: AppSpacing.xs),
+                                  for (final sort in SortOption.values)
+                                    Padding(
+                                      padding: const EdgeInsets.only(right: 6),
+                                      child: _FilterPill(
+                                        label: _getSortLabel(sort),
+                                        isSelected: _currentSort == sort,
+                                        onTap: () => _onSortChanged(sort),
+                                      ),
+                                    ),
+                                ],
+                              ),
                             ),
-                          ),
                         ],
                       ),
                     ),

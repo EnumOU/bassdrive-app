@@ -15,7 +15,9 @@ import '../services/storage_service.dart';
 import '../ui/player/player_hero_cover.dart';
 import '../ui/theme/app_theme_tokens.dart';
 import '../ui/theme/interaction.dart';
+import '../utils/platform_utils.dart';
 import '../widgets/episode_list_item.dart';
+import '../widgets/mac_layout.dart';
 import '../widgets/tablet_layout.dart';
 
 /// Live schedule and listening history share the space beside the player.
@@ -125,19 +127,27 @@ class _TabletRadioState extends State<TabletRadio> {
           url: p.episodeId,
           encodedUrl: p.episodeId);
 
+  bool get _mac => PlatformUtils.isMacOS;
+  double _coverSize(bool small) => _mac ? (small ? 48 : 60) : (small ? 55 : 70);
+
   Widget _heading(String title, String action, VoidCallback? onTap) {
     final style = context.appStyle;
     final shortwave = style.isShortwave;
     return Row(children: [
       Expanded(
           child: Text(shortwave ? title.toUpperCase() : title,
-              style: style.display(size: shortwave ? 32 : 28))),
+              style: style.display(
+                  size: _mac
+                      ? (shortwave ? 28 : 23)
+                      : shortwave
+                          ? 32
+                          : 28))),
       TextButton(
           onPressed: onTap,
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Text(action,
-                style:
-                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                style: TextStyle(
+                    fontSize: _mac ? 14 : 16, fontWeight: FontWeight.w600)),
             if (action != 'Done')
               const Icon(Icons.chevron_right_rounded, size: 20),
           ])),
@@ -165,7 +175,8 @@ class _TabletRadioState extends State<TabletRadio> {
       child: Padding(
         padding: EdgeInsets.symmetric(vertical: small ? 9 : 11),
         child: Row(children: [
-          PlayerHeroCover(name: show?.name ?? slot.name, size: small ? 55 : 70),
+          PlayerHeroCover(
+              name: show?.name ?? slot.name, size: _coverSize(small)),
           const SizedBox(width: 16),
           Expanded(
               child: Column(
@@ -175,7 +186,11 @@ class _TabletRadioState extends State<TabletRadio> {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontSize: small ? 19 : 21,
+                        fontSize: _mac
+                            ? (small ? 16 : 18)
+                            : small
+                                ? 19
+                                : 21,
                         height: 1.16,
                         letterSpacing: -.45)),
                 if (info.isNotEmpty) ...[
@@ -184,7 +199,11 @@ class _TabletRadioState extends State<TabletRadio> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontSize: small ? 15 : 16,
+                          fontSize: _mac
+                              ? (small ? 13 : 14)
+                              : small
+                                  ? 15
+                                  : 16,
                           height: 1.2,
                           color: style.textMuted)),
                 ]
@@ -193,7 +212,11 @@ class _TabletRadioState extends State<TabletRadio> {
           Text(label,
               textAlign: TextAlign.right,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontSize: small ? 15 : 17,
+                  fontSize: _mac
+                      ? 14
+                      : small
+                          ? 15
+                          : 17,
                   color: first ? style.signal : style.textSecondary)),
           const SizedBox(width: 9),
           Icon(Icons.chevron_right_rounded, size: 21, color: style.textMuted),
@@ -229,7 +252,7 @@ class _TabletRadioState extends State<TabletRadio> {
         LayoutBuilder(builder: (context, bounds) {
           final gap = small ? 15.0 : 18.0;
           final columns = MediaQuery.textScalerOf(context).scale(16) > 22 ||
-                  bounds.maxWidth < 430
+                  bounds.maxWidth < (_mac ? 350 : 430)
               ? 2
               : 3;
           final width = (bounds.maxWidth - gap * (columns - 1)) / columns;
@@ -289,12 +312,14 @@ class _TabletRadioState extends State<TabletRadio> {
                         })),
           ]);
         }
-        final small = MediaQuery.sizeOf(context).width < 700;
+        final size = MediaQuery.sizeOf(context);
+        final stacked = size.width < (_mac ? MacLayout.splitWidth : 700);
+        final small = stacked || (_mac && size.height < 700);
         final now = widget.archive.now();
         final slots = _schedule
             .where((slot) =>
                 recording ? slot.end.isAfter(now) : slot.start.isAfter(now))
-            .take(small ? (recording ? 1 : 2) : 3)
+            .take(stacked ? (recording ? 1 : 2) : 3)
             .toList();
         return ListView(
             padding: EdgeInsets.fromLTRB(16, small ? 0 : 8, 16, 20),
@@ -304,7 +329,7 @@ class _TabletRadioState extends State<TabletRadio> {
                     () => widget.onPanel(TabletPanel.schedule)),
                 SizedBox(height: small ? 4 : 8),
                 for (final (i, slot) in slots.indexed) ...[
-                  if (i > 0) Divider(height: 1, indent: small ? 71 : 86),
+                  if (i > 0) Divider(height: 1, indent: _coverSize(small) + 16),
                   _slot(slot, now, i == 0, small),
                 ],
                 SizedBox(height: small ? 12 : 26),
@@ -380,7 +405,9 @@ class _ShelfCover extends StatelessWidget {
                       ]))),
               const SizedBox(height: 10),
               Text(parts.first,
-                  style: theme.titleLarge,
+                  style: PlatformUtils.isMacOS
+                      ? theme.titleMedium
+                      : theme.titleLarge,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis),
               const SizedBox(height: 3),

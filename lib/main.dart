@@ -38,6 +38,7 @@ import 'widgets/broadcast_schedule.dart';
 import 'widgets/enum_support.dart';
 import 'widgets/full_player.dart';
 import 'widgets/live_moments.dart';
+import 'widgets/mac_layout.dart';
 import 'widgets/mini_player.dart';
 import 'widgets/player_transport.dart';
 import 'widgets/settings_sheet.dart';
@@ -150,6 +151,7 @@ class _HomeScreenState extends State<HomeScreen> {
   ApiResponse? get _apiResponse => _archive.data;
 
   int _currentIndex = 0;
+  final _librarySearch = FocusNode();
   TabletPanel? _tabletPanel;
   Show? _tabletShow;
 
@@ -231,6 +233,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     FocusManager.instance.removeEarlyKeyEventHandler(_handlePlaybackShortcut);
+    _librarySearch.dispose();
     _showIndex.dispose();
     _progressTimer?.cancel();
     _nowPlayingTimer?.cancel();
@@ -438,7 +441,21 @@ class _HomeScreenState extends State<HomeScreen> {
       _tabletShow = null;
       _tabletPanel = panel;
     });
+    if (panel == TabletPanel.search) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            _tabletPanel == TabletPanel.search &&
+            _tabletShow == null) {
+          _librarySearch.requestFocus();
+        }
+      });
+    }
     if (_needsFullArchive) unawaited(_archive.ensureAllDaysLoaded());
+  }
+
+  void _closeShow() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _tabletShow = null);
   }
 
   void _closePanel() {
@@ -447,7 +464,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _navigateToPlayer() {
-    if (!TabletLayout.supported(context)) _selectTab(0);
+    if (!usesInlineLibrary(context)) _selectTab(0);
   }
 
   KeyEventResult _handlePlaybackShortcut(KeyEvent event) {
@@ -456,6 +473,9 @@ class _HomeScreenState extends State<HomeScreen> {
       return KeyEventResult.ignored;
     }
 
+    if (PlatformUtils.isMacOS && ModalRoute.of(context)?.isCurrent != true) {
+      return KeyEventResult.ignored;
+    }
     final keyboard = HardwareKeyboard.instance;
     final focusContext = FocusManager.instance.primaryFocus?.context;
     if (keyboard.isControlPressed ||
@@ -546,7 +566,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _endArchiveView() => _openArchiveViews--;
 
   Future<void> _openShow(Show show) async {
-    if (TabletLayout.supported(context)) {
+    if (usesInlineLibrary(context)) {
       FocusManager.instance.primaryFocus?.unfocus();
       setState(() => _tabletShow = show);
       unawaited(_archive.ensureAllDaysLoaded());
@@ -649,10 +669,13 @@ class _HomeScreenState extends State<HomeScreen> {
         _playerService.isLive || _playerService.currentEpisode != null;
     final browsing =
         _currentIndex != 0 || _tabletShow != null || _tabletPanel != null;
-    final mode = TabletLayout.supported(context)
-        ? TabletLayout.modeFor(context, browsing: browsing)
-        : null;
-    final showsSidebar = AdaptiveNavigation.showsSidebar(context);
+    final mac = PlatformUtils.isMacOS;
+    final mode = mac
+        ? MacLayout.modeFor(context)
+        : TabletLayout.supported(context)
+            ? TabletLayout.modeFor(context, browsing: browsing)
+            : null;
+    final showsSidebar = !mac && AdaptiveNavigation.showsSidebar(context);
     final shortwave = context.appStyle.isShortwave;
     final split = shortwave &&
         _currentIndex != 0 &&
@@ -698,6 +721,7 @@ class _HomeScreenState extends State<HomeScreen> {
         : ArchiveScreen(
             tablet: mode != null,
             searchOnly: search,
+            searchFocus: search ? _librarySearch : null,
             onCloseSearch: _closePanel,
             onHistory: () => _showPanel(TabletPanel.history),
             now: widget.now ?? DateTime.now,
@@ -827,7 +851,7 @@ class _HomeScreenState extends State<HomeScreen> {
             onDone: _closePanel),
         null => null,
       };
-      final library = [
+      final views = [
         content,
         if (panel != null) panel,
         if (show != null)
@@ -836,17 +860,52 @@ class _HomeScreenState extends State<HomeScreen> {
               show: _showIndex.value.resolve(show),
               playerService: _playerService,
               storageService: _storageService,
-              onBack: () => setState(() => _tabletShow = null)),
+              onBack: _closeShow),
       ];
       final title =
           episode?.show ?? _playerService.liveNowPlaying ?? 'Bassdrive';
+      final theme = Theme.of(context);
+      // Nested screens share the player's background. Keep their state while
+      // showing a recording, switching destinations or resizing the window.
+      final heading =
+          mac ? context.appStyle.display(size: shortwave ? 29 : 25) : null;
+      final library = Theme(
+          data: theme.copyWith(
+              scaffoldBackgroundColor: Colors.transparent,
+              textTheme: theme.textTheme.copyWith(displaySmall: heading),
+              appBarTheme: theme.appBarTheme.copyWith(
+                  backgroundColor: Colors.transparent,
+                  titleTextStyle: heading,
+                  toolbarHeight: mac ? 44 : null)),
+          child: IndexedStack(index: views.length - 1, children: views));
+      final tint = ShowArt.forName(title).palette.jacket.mid;
+      if (mac) {
+        return MacLayout(
+            player: player,
+            library: library,
+            tint: tint,
+            recording: episode != null,
+            destinations: destinations,
+            selected: show == null ? _currentIndex : 1,
+            panel: show == null ? _tabletPanel : null,
+            hasSchedule: player.schedule.isNotEmpty,
+            onSelect: _selectTab,
+            onPanel: _showPanel,
+            onSettings: () =>
+                showSettingsSheet(context, storageService: _storageService),
+            onBack: show != null
+                ? _closeShow
+                : panel != null
+                    ? _closePanel
+                    : null);
+      }
       return TabletLayout(
           mode: mode,
           browsing: browsing,
           recording: episode != null,
-          tint: ShowArt.forName(title).palette.jacket.mid,
+          tint: tint,
           player: player,
-          library: IndexedStack(index: library.length - 1, children: library),
+          library: library,
           destinations: destinations,
           selected: show != null || _tabletPanel == TabletPanel.search
               ? 1

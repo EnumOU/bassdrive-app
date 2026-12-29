@@ -7,7 +7,11 @@ import '../ui/player/station_wordmark.dart';
 import '../ui/player/tablet_player.dart';
 import '../ui/theme/app_theme_tokens.dart';
 import '../ui/theme/interaction.dart';
+import '../utils/platform_utils.dart';
 import 'adaptive_navigation.dart';
+
+bool usesInlineLibrary(BuildContext context) =>
+    PlatformUtils.isMacOS || TabletLayout.supported(context);
 
 enum TabletPanel { history, schedule, moments, queue, search }
 
@@ -164,14 +168,6 @@ class TabletLayout extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = context.appStyle;
     final side = mode == TabletPlayerMode.side;
-    final theme = Theme.of(context);
-    // Nested library screens share the player's background.
-    final content = Theme(
-        data: theme.copyWith(
-            scaffoldBackgroundColor: Colors.transparent,
-            appBarTheme: theme.appBarTheme
-                .copyWith(backgroundColor: Colors.transparent)),
-        child: library);
     return Scaffold(
       body: DecoratedBox(
         decoration: BoxDecoration(
@@ -223,7 +219,7 @@ class TabletLayout extends StatelessWidget {
                     child: Padding(
                         padding: EdgeInsets.fromLTRB(narrow ? 8 : 24,
                             side ? 26 : 10, narrow ? 8 : 24, 0),
-                        child: content)),
+                        child: library)),
               ],
             );
             return SingleChildScrollView(

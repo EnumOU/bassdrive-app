@@ -8,6 +8,8 @@ class PlatformUtils {
   static bool? debugIsDesktopOverride;
 
   static bool get isWeb => kIsWeb;
+  static bool get isMacOS =>
+      !kIsWeb && isDesktop && defaultTargetPlatform == TargetPlatform.macOS;
 
   static bool get isDesktop {
     final override = debugIsDesktopOverride;

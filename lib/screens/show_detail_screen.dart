@@ -6,6 +6,7 @@ import '../services/audio_player_service.dart';
 import '../services/storage_service.dart';
 import '../ui/player/player_hero_cover.dart';
 import '../ui/theme/app_theme_tokens.dart';
+import '../utils/platform_utils.dart';
 import '../widgets/action_strip.dart';
 import '../widgets/episode_list_item.dart';
 import '../widgets/readable_width.dart';
@@ -107,7 +108,10 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         PlayerHeroCover(
-                            name: widget.show.name, size: inline ? 114 : 74),
+                            name: widget.show.name,
+                            size: inline
+                                ? (PlatformUtils.isMacOS ? 88 : 114)
+                                : 74),
                         const SizedBox(width: 16),
                         Expanded(
                           child: Column(

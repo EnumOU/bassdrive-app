@@ -131,6 +131,7 @@ class FullPlayer extends StatefulWidget {
               const SizedBox(width: 12),
               Flexible(child: Text(label)),
             ]));
+    final sidebar = PlatformUtils.isMacOS && onPanel != null;
     return PopupMenuButton<VoidCallback>(
       style: const ButtonStyle(overlayColor: InteractionLayer.transparent),
       tooltip: 'Player options',
@@ -139,26 +140,27 @@ class FullPlayer extends StatefulWidget {
       itemBuilder: (_) => [
         if (episode != null)
           playedMenuItem<VoidCallback>(context, storageService, episode),
-        if (showIndex != null)
+        if (!sidebar && showIndex != null)
           item(Icons.bookmarks_outlined, 'Saved moments',
               () => openMoments(context)),
-        if (onPanel != null) ...[
+        if (!sidebar && onPanel != null) ...[
           item(Icons.queue_music_rounded, 'Queue',
               () => onPanel!(TabletPanel.queue)),
           item(Icons.history, 'Listening history',
               () => onPanel!(TabletPanel.history)),
-          if (episode != null && DownloadService.isSupported)
-            item(
-                Icons.download_outlined,
-                'Download episode',
-                () => downloadEpisodeWithFeedback(
-                    context, episode, downloadService ?? DownloadService())),
+        ],
+        if (onPanel != null && episode != null && DownloadService.isSupported)
+          item(
+              Icons.download_outlined,
+              'Download episode',
+              () => downloadEpisodeWithFeedback(
+                  context, episode, downloadService ?? DownloadService())),
+        if (!sidebar && onPanel != null)
           item(Icons.volunteer_activism_outlined, 'Donate',
               () => donateToBassdrive(context)),
-        ],
         item(Icons.bedtime_outlined, 'Sleep timer',
             () => _showSleepTimerSheet(context)),
-        if (schedule.isNotEmpty)
+        if (!sidebar && schedule.isNotEmpty)
           item(Icons.calendar_month_outlined, 'Broadcast schedule',
               () => openBroadcastSchedule(context)),
         if (link != null)
@@ -168,87 +170,64 @@ class FullPlayer extends StatefulWidget {
               () => copyLink(context, link,
                   successMessage:
                       episode != null ? 'Episode link copied' : 'Link copied')),
-        item(Icons.settings_outlined, 'Settings',
-            () => showSettingsSheet(context, storageService: storageService)),
+        if (!sidebar)
+          item(Icons.settings_outlined, 'Settings',
+              () => showSettingsSheet(context, storageService: storageService)),
       ],
     );
   }
 
   void _showSleepTimerSheet(BuildContext context) {
     final service = playerService;
-    showModalBottomSheet<void>(
+    showPlayerSheet<void>(
       context: context,
+      title: 'Sleep timer',
       backgroundColor: context.appStyle.surface,
-      showDragHandle: true,
-      useSafeArea: true,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.xl)),
-      ),
       builder: (context) {
         void select(VoidCallback action) {
           action();
           Navigator.pop(context);
         }
 
-        return SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.only(bottom: AppSpacing.md),
-            child: ListenableBuilder(
-              listenable: service,
-              builder: (context, _) => Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      0,
-                      AppSpacing.md,
-                      AppSpacing.sm,
-                    ),
-                    child: Text(
-                      'Sleep timer',
-                      style: context.appStyle.display(size: 28),
-                    ),
+        return ListenableBuilder(
+          listenable: service,
+          builder: (context, _) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final minutes in [15, 30, 45, 60])
+                InteractiveTile(
+                  leading: const Icon(Icons.bedtime_outlined),
+                  title: Text('$minutes minutes'),
+                  onTap: () => select(
+                    () => service.setSleepTimer(Duration(minutes: minutes)),
                   ),
-                  for (final minutes in [15, 30, 45, 60])
-                    InteractiveTile(
-                      leading: const Icon(Icons.bedtime_outlined),
-                      title: Text('$minutes minutes'),
-                      onTap: () => select(
-                        () => service.setSleepTimer(Duration(minutes: minutes)),
-                      ),
-                    ),
-                  if (service.currentEpisode != null && !service.isLive)
-                    InteractiveTile(
-                      leading: const Icon(Icons.skip_next_outlined),
-                      title: const Text('End of episode'),
-                      onTap: () => select(service.setSleepTimerEndOfEpisode),
-                    ),
-                  if (service.sleepTimerRemaining != null)
-                    InteractiveTile(
-                      leading: const Icon(Icons.more_time),
-                      title: const Text('+5 minutes'),
-                      onTap: () => select(
-                        () => service
-                            .extendSleepTimer(const Duration(minutes: 5)),
-                      ),
-                    ),
-                  if (service.hasSleepTimer) ...[
-                    Divider(color: context.appStyle.outline),
-                    InteractiveTile(
-                      leading: const Icon(Icons.timer_off_outlined),
-                      title: const Text('Turn off timer'),
-                      iconColor: context.appStyle.error,
-                      textColor: context.appStyle.error,
-                      onTap: () => select(service.cancelSleepTimer),
-                    ),
-                  ],
-                ],
-              ),
-            ),
+                ),
+              if (service.currentEpisode != null && !service.isLive)
+                InteractiveTile(
+                  leading: const Icon(Icons.skip_next_outlined),
+                  title: const Text('End of episode'),
+                  onTap: () => select(service.setSleepTimerEndOfEpisode),
+                ),
+              if (service.sleepTimerRemaining != null)
+                InteractiveTile(
+                  leading: const Icon(Icons.more_time),
+                  title: const Text('+5 minutes'),
+                  onTap: () => select(
+                    () => service.extendSleepTimer(const Duration(minutes: 5)),
+                  ),
+                ),
+              if (service.hasSleepTimer) ...[
+                Divider(color: context.appStyle.outline),
+                InteractiveTile(
+                  leading: const Icon(Icons.timer_off_outlined),
+                  title: const Text('Turn off timer'),
+                  iconColor: context.appStyle.error,
+                  textColor: context.appStyle.error,
+                  onTap: () => select(service.cancelSleepTimer),
+                ),
+              ],
+            ],
           ),
         );
       },
@@ -442,6 +421,8 @@ class _FullPlayerState extends State<FullPlayer> {
       );
 
   Widget _switchToLive(String liveUrl) {
+    final compactMac =
+        PlatformUtils.isMacOS && widget.tabletMode == TabletPlayerMode.compact;
     return OutlinedButton.icon(
       onPressed: () => widget.playerService.playLiveStream(liveUrl),
       icon: Icon(Icons.graphic_eq_rounded,
@@ -463,10 +444,13 @@ class _FullPlayerState extends State<FullPlayer> {
                 color: context.appStyle.textPrimary.withValues(alpha: 0.5)),
         textStyle:
             Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 14),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        minimumSize: const Size(64, 34),
+        padding:
+            EdgeInsets.symmetric(horizontal: 10, vertical: compactMac ? 0 : 6),
+        minimumSize: Size(64, compactMac ? 26 : 34),
         visualDensity: VisualDensity.standard,
-        tapTargetSize: MaterialTapTargetSize.padded,
+        tapTargetSize: compactMac
+            ? MaterialTapTargetSize.shrinkWrap
+            : MaterialTapTargetSize.padded,
       )),
     );
   }
@@ -655,11 +639,13 @@ class _FullPlayerState extends State<FullPlayer> {
 
   Widget _source(PlayerViewState state, Episode? episode) {
     final label = Theme.of(context).textTheme.bodyMedium?.copyWith(
-        fontSize: widget.tabletMode == null
-            ? null
-            : widget.tabletMode == TabletPlayerMode.side
-                ? 17
-                : 15,
+        fontSize: PlatformUtils.isMacOS
+            ? 14
+            : widget.tabletMode == null
+                ? null
+                : widget.tabletMode == TabletPlayerMode.side
+                    ? 17
+                    : 15,
         color: context.appStyle.textSecondary,
         fontFeatures: AppStyle.tabular);
     if (episode != null) {
@@ -697,7 +683,9 @@ class _FullPlayerState extends State<FullPlayer> {
             const SizedBox(width: 6),
             Text('LIVE',
                 style: context.appStyle.kicker(
-                    size: widget.tabletMode == null ? 12 : 14,
+                    size: widget.tabletMode == null || PlatformUtils.isMacOS
+                        ? 12
+                        : 14,
                     color: context.appStyle.signal)),
           ]),
           if (widget.playerService.isReconnecting)
@@ -747,12 +735,20 @@ class _FullPlayerState extends State<FullPlayer> {
     final mode = widget.tabletMode;
     if (mode != null) {
       final compact = mode == TabletPlayerMode.compact;
+      final mac = PlatformUtils.isMacOS;
       final onPanel = widget.onPanel;
       final style = context.appStyle;
       final size = MediaQuery.sizeOf(context);
       final scale = PlayerLayoutScale.forViewport(size.width, size.height);
       return TabletPlayer(
         mode: mode,
+        macControls: mac
+            ? (
+                volume: VolumeControl(playerService: player),
+                menu: widget.options(context,
+                    episode: episode, link: episode?.streamUrl ?? liveUrl)
+              )
+            : null,
         state: state,
         onOpen: _openArchive(state, episode),
         cover: _cover(state, episode),
@@ -763,8 +759,9 @@ class _FullPlayerState extends State<FullPlayer> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: 12,
                 children: [
-                  Text('ARCHIVE',
-                      style: style.kicker(size: 13, color: style.signal)),
+                  if (!mac || !compact || liveUrl == null)
+                    Text('ARCHIVE',
+                        style: style.kicker(size: 13, color: style.signal)),
                   if (liveUrl != null) _switchToLive(liveUrl),
                 ],
               ),
@@ -785,6 +782,7 @@ class _FullPlayerState extends State<FullPlayer> {
           liveStreamUrl: liveUrl,
           nowPlaying: widget.nowPlaying,
           compact: compact ||
+              (mac && size.height < 700) ||
               (mode == TabletPlayerMode.across &&
                   (size.width < 740 || episode != null)),
           hideSkip: compact,

@@ -11,6 +11,7 @@ import '../services/storage_service.dart';
 import '../ui/player/player_hero_cover.dart';
 import '../ui/theme/app_theme_tokens.dart';
 import '../ui/theme/interaction.dart';
+import '../utils/platform_utils.dart';
 import '../widgets/action_strip.dart';
 import '../widgets/archive_retry.dart';
 import '../widgets/episode_list_item.dart';
@@ -22,6 +23,7 @@ import 'show_detail_screen.dart';
 class ArchiveScreen extends StatefulWidget {
   final Map<String, ArchiveDay> archive;
   final bool tablet, searchOnly;
+  final FocusNode? searchFocus;
   final VoidCallback? onCloseSearch, onHistory;
   final ShowIndex? showIndex;
   final List<String>? availableDays;
@@ -41,6 +43,7 @@ class ArchiveScreen extends StatefulWidget {
     required this.archive,
     this.tablet = false,
     this.searchOnly = false,
+    this.searchFocus,
     this.onCloseSearch,
     this.onHistory,
     this.showIndex,
@@ -366,6 +369,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
           Expanded(
               child: TextField(
             controller: _searchController,
+            focusNode: widget.searchFocus,
             autofocus: true,
             textInputAction: TextInputAction.search,
             decoration: const InputDecoration(
@@ -395,6 +399,40 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       });
     }
 
+    final mac = PlatformUtils.isMacOS;
+    final weekday = tab == _followingTab || days.isEmpty
+        ? null
+        : PopupMenuButton<String>(
+            tooltip: 'Filter by weekday',
+            onSelected: (value) {
+              final selected = days.indexOf(value);
+              select(
+                  shows
+                      ? _firstDayTab + (selected < 0 ? 0 : selected)
+                      : _latestTab,
+                  selected < 0 ? null : value);
+            },
+            itemBuilder: (_) => [
+              for (final name in ['All days', ...days])
+                CheckedPopupMenuItem(
+                    value: name,
+                    checked: name == (day ?? 'All days'),
+                    child: Text(name))
+            ],
+            child: Container(
+                constraints: BoxConstraints(minHeight: mac ? 34 : 44),
+                padding: EdgeInsets.symmetric(horizontal: mac ? 11 : 16),
+                decoration: BoxDecoration(
+                    color: style.surface,
+                    borderRadius: BorderRadius.circular(24)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(day ?? 'All days',
+                      style: mac
+                          ? theme.textTheme.titleSmall
+                          : theme.textTheme.labelLarge),
+                  const Icon(Icons.expand_more_rounded, size: 20),
+                ])),
+          );
     Widget chip(String name, bool active, VoidCallback action) => Padding(
           padding: const EdgeInsets.only(right: 9),
           child: Semantics(
@@ -405,9 +443,10 @@ class _ArchiveScreenState extends State<ArchiveScreen>
                           active ? style.signal : style.textSecondary,
                       backgroundColor:
                           active ? style.signalSurface : style.surface,
-                      minimumSize: const Size(54, 44),
+                      minimumSize: Size(54, mac ? 38 : 44),
+                      textStyle: mac ? theme.textTheme.titleSmall : null,
                       shape: const StadiumBorder(),
-                      padding: const EdgeInsets.symmetric(horizontal: 16)),
+                      padding: EdgeInsets.symmetric(horizontal: mac ? 14 : 16)),
                   onPressed: action,
                   child: Text(name))),
         );
@@ -417,11 +456,15 @@ class _ArchiveScreenState extends State<ArchiveScreen>
           child: Row(children: [
             Expanded(
                 child: Text(style.isShortwave ? 'ARCHIVE' : 'Archive',
-                    style: style.display(size: 32))),
-            TextButton.icon(
-                icon: const Icon(Icons.history),
-                label: const Text('History'),
-                onPressed: widget.onHistory),
+                    style: mac
+                        ? theme.appBarTheme.titleTextStyle
+                        : style.display(size: 32))),
+            if (mac && weekday != null) weekday,
+            if (!mac)
+              TextButton.icon(
+                  icon: const Icon(Icons.history),
+                  label: const Text('History'),
+                  onPressed: widget.onHistory),
           ])),
       SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -432,36 +475,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
             chip('Latest', tab == _latestTab, () => select(_latestTab, null)),
             chip('Following', tab == _followingTab,
                 () => select(_followingTab, null)),
-            if (tab != _followingTab && days.isNotEmpty)
-              PopupMenuButton<String>(
-                tooltip: 'Filter by weekday',
-                onSelected: (value) {
-                  final selected = days.indexOf(value);
-                  select(
-                      shows
-                          ? _firstDayTab + (selected < 0 ? 0 : selected)
-                          : _latestTab,
-                      selected < 0 ? null : value);
-                },
-                itemBuilder: (_) => [
-                  for (final name in ['All days', ...days])
-                    CheckedPopupMenuItem(
-                        value: name,
-                        checked: name == (day ?? 'All days'),
-                        child: Text(name))
-                ],
-                child: Container(
-                    height: 44,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    decoration: BoxDecoration(
-                        color: style.surface,
-                        borderRadius: BorderRadius.circular(24)),
-                    child: Row(children: [
-                      Text(day ?? 'All days',
-                          style: theme.textTheme.labelLarge),
-                      const Icon(Icons.expand_more_rounded, size: 20),
-                    ])),
-              ),
+            if (!mac && weekday != null) weekday,
           ])),
       Expanded(
           child: KeyedSubtree(

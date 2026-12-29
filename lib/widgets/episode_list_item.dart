@@ -134,7 +134,7 @@ class _EpisodeListItemState extends State<EpisodeListItem> {
   Future<void> _playEpisode() async {
     final episode = widget.episode;
     final player = widget.playerService;
-    if (TabletLayout.supported(context) &&
+    if (usesInlineLibrary(context) &&
         player.currentEpisode?.id == episode.id &&
         !player.hasError &&
         !player.isEpisodeRestored) {
@@ -227,7 +227,7 @@ class _EpisodeListItemState extends State<EpisodeListItem> {
     // Following and Favourites use a compact play menu. Show details keep
     // the full title, aired date and direct favourite and download actions.
     final isFeed = widget.feed;
-    final tablet = TabletLayout.supported(context);
+    final tablet = usesInlineLibrary(context);
     final inline = tablet && !widget.showShowName;
     final parts = episode.show.split(' - ');
     final repeats =

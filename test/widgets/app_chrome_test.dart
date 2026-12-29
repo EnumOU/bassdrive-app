@@ -13,6 +13,7 @@ import 'package:bassdrive_radio/models/listening_progress.dart';
 import 'package:bassdrive_radio/models/scheduled_show.dart';
 import 'package:bassdrive_radio/models/show.dart';
 import 'package:bassdrive_radio/screens/show_detail_screen.dart';
+import 'package:bassdrive_radio/screens/favourites_screen.dart';
 import 'package:bassdrive_radio/screens/tablet_radio.dart';
 import 'package:bassdrive_radio/screens/listening_stats_screen.dart';
 import 'package:bassdrive_radio/widgets/full_player.dart';
@@ -35,6 +36,7 @@ import 'package:bassdrive_radio/widgets/mini_player.dart';
 import 'package:bassdrive_radio/widgets/player_transport.dart';
 import 'package:bassdrive_radio/widgets/show_list_item.dart';
 import 'package:bassdrive_radio/widgets/tablet_layout.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,7 +51,7 @@ void main() {
     await StorageService().initialize();
   });
 
-  group('iPad', () {
+  group('iPad and Mac', () {
     setUpAll(AppStyle.loadFonts);
 
     final now = DateTime(2026, 12, 28, 8);
@@ -74,11 +76,14 @@ void main() {
         ApiService? api,
         bool live = true,
         Size size = const Size(1194, 834)}) async {
-      PlatformUtils.debugIsDesktopOverride = false;
+      final mac = defaultTargetPlatform == TargetPlatform.macOS;
+      PlatformUtils.debugIsDesktopOverride = mac;
       addTearDown(() => PlatformUtils.debugIsDesktopOverride = null);
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = size;
-      tester.view.padding = const FakeViewPadding(top: 24, bottom: 20);
+      tester.view.padding = mac
+          ? const FakeViewPadding(top: 28)
+          : const FakeViewPadding(top: 24, bottom: 20);
       addTearDown(tester.view.reset);
       final player = _FakeAudioPlayerService()
         ..isLive = live
@@ -356,6 +361,178 @@ void main() {
         expect(find.byType(TabletLayout), findsNothing);
       }
     }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    for (final style in [AppStyle.jacket, AppStyle.shortwave]) {
+      testWidgets(
+          'macOS ${style.design.name} keeps the show, transport and volume through resizing',
+          (tester) async {
+        final player = await mount(tester, style: style);
+        final deck = find.byType(TabletPlayer);
+        final full = tester.state(find.byType(FullPlayer));
+        final divider = find.bySemanticsLabel('Player width');
+        final width = tester.getSize(deck).width;
+        expect(tester.getRect(deck).right,
+            lessThan(tester.getRect(find.byType(TabletRadio)).left));
+        expect(tester.getTopLeft(deck).dy, 28);
+        expect(find.byType(MiniPlayer), findsNothing);
+        await tester.drag(divider, const Offset(-85, 0));
+        await tester.pumpAndSettle();
+        expect(tester.getSize(deck).width, lessThan(width - 40));
+        await tester.tap(divider);
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.tap(divider);
+        await tester.pumpAndSettle();
+        expect(tester.getSize(deck).width, width);
+        await tap(tester, find.byTooltip('Collapse sidebar'));
+        expect(tester.getSize(deck).width, greaterThan(width));
+        await tap(tester, find.byTooltip('Expand sidebar'));
+        await tap(tester, find.byTooltip('Mute'));
+        expect(player.isMuted, isTrue);
+        await tap(tester, find.byTooltip('Unmute'));
+        await tap(tester, find.byType(Slider));
+        expect(player.volume, closeTo(.5, .05));
+        await tap(tester, find.byTooltip('Open show archive'));
+        await tap(tester, find.text('Play latest'));
+        await tap(tester, find.byTooltip('Forward 10 seconds'));
+        expect(player.skips, [const Duration(seconds: 10)]);
+        await tester.enterText(find.byType(TextField), 'Prague');
+        for (final size in [
+          const Size(1024, 700),
+          const Size(800, 600),
+          const Size(570, 680),
+          const Size(400, 560),
+          const Size(1240, 780)
+        ]) {
+          tester.view.physicalSize = size;
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(tester.state(find.byType(FullPlayer)), same(full));
+          expect(find.byType(ShowDetailScreen), findsOneWidget);
+          expect(find.text('Prague'), findsOneWidget);
+          expect(find.byType(Slider), findsNWidgets(2));
+          expect(find.byTooltip('Mute').hitTestable(), findsOneWidget);
+          expect(
+              tester.widget<TabletPlayer>(deck).mode,
+              size.width < 790
+                  ? TabletPlayerMode.compact
+                  : TabletPlayerMode.side);
+        }
+        expect(player.episodeStarts, 1);
+        await tap(tester, find.text('Back to live'));
+        expect(player.liveStarts, [data.live]);
+        expect(find.byType(ShowDetailScreen), findsOneWidget);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+    }
+
+    testWidgets(
+        'macOS keyboard and menu commands respect text input and dialogs',
+        (tester) async {
+      final player = await mount(tester);
+      Future<void> command(LogicalKeyboardKey key) async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+        await tester.sendKeyEvent(key);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> menu(String name) async {
+        await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+            'io.maido.bassdrive/library',
+            const StandardMethodCodec().encodeMethodCall(MethodCall(name)),
+            null);
+        await tester.pumpAndSettle();
+      }
+
+      await command(LogicalKeyboardKey.digit2);
+      expect(find.byType(ShowListItem), findsOneWidget);
+      await command(LogicalKeyboardKey.keyF);
+      expect(
+          tester
+              .widget<EditableText>(find.byType(EditableText))
+              .focusNode
+              .hasFocus,
+          isTrue);
+      await tester.enterText(find.byType(TextField), 'Prague');
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pumpAndSettle();
+      expect(player.playPauseCalls, 0);
+      expect(player.isMuted, isFalse);
+      await tap(tester, find.byType(ShowListItem));
+      await command(LogicalKeyboardKey.bracketLeft);
+      expect(find.text('Prague'), findsOneWidget);
+      await menu('search');
+      expect(
+          tester
+              .widget<EditableText>(find.byType(EditableText))
+              .focusNode
+              .hasFocus,
+          isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Filter by weekday'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      expect(player.playPauseCalls, 1);
+      await menu('settings');
+      expect(find.byType(Dialog), findsOneWidget);
+      await command(LogicalKeyboardKey.keyF);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
+      expect(player.isMuted, isFalse);
+      expect(find.text('Search shows and episodes'), findsNothing);
+      await tap(tester, find.byType(CloseButton));
+      await tap(tester, find.byTooltip('Player options'));
+      await tap(tester, find.text('Sleep timer'));
+      expect(find.byType(Dialog), findsOneWidget);
+      await tap(tester, find.byType(CloseButton));
+      expect(find.byType(Dialog), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+    testWidgets('macOS supports larger text and a long broadcast name',
+        (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final player = await mount(tester, size: const Size(800, 560));
+      player.emitIcyTitle(
+          'The Worldwide Drum and Bass Showcase - A very long host name');
+      await tester.pumpAndSettle();
+      await tap(tester, find.byTooltip('Archive  ⌘2'));
+      tester.view.physicalSize = const Size(400, 560);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tap(tester, find.byTooltip('Filter by weekday'));
+      await tap(
+          tester, find.widgetWithText(CheckedPopupMenuItem<String>, 'Tuesday'));
+      await tap(tester, find.byType(ShowListItem));
+      expect(find.byType(ShowDetailScreen), findsOneWidget);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+    testWidgets('macOS compact window has usable filters and sidebar actions',
+        (tester) async {
+      await mount(tester, size: const Size(400, 560));
+      await tap(tester, find.byTooltip('Archive  ⌘2'));
+      await tap(tester, find.byTooltip('Filter by weekday'));
+      await tap(
+          tester, find.widgetWithText(CheckedPopupMenuItem<String>, 'Tuesday'));
+      await tap(tester, find.byType(ShowListItem));
+      await tap(tester, find.text('Play latest'));
+      await tap(
+          tester,
+          find.descendant(
+              of: find.byType(TabletPlayer),
+              matching: find.byTooltip('Add to favourites')));
+      await tap(tester, find.byTooltip('Favourites  ⌘3'));
+      await tap(tester, find.byTooltip('Sort favourites'));
+      await tap(tester,
+          find.widgetWithText(CheckedPopupMenuItem<SortOption>, 'Oldest'));
+      expect(find.text('Oldest'), findsOneWidget);
+      await tap(tester, find.byTooltip('Up Next'));
+      expect(find.byType(EpisodeQueue), findsOneWidget);
+      await tap(tester, find.byTooltip('Schedule'));
+      expect(find.text('Broadcast schedule'), findsOneWidget);
+      await tap(tester, find.byTooltip('Radio  ⌘1'));
+      await tap(tester, find.text('Back to live'));
+      expect(find.byType(TabletRadio), findsOneWidget);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
   });
 
   group('paired designs', () {
