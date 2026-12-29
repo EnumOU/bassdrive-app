@@ -254,10 +254,34 @@ Future<void> showBroadcastSchedule(
   );
 }
 
+/// Reuse the date selector, live tuning and archive links in the iPad library.
+Widget broadcastSchedulePanel({
+  required List<ScheduledShow> schedule,
+  required ValueNotifier<ShowIndex> index,
+  required StorageService storage,
+  required ValueChanged<Show> onOpenShow,
+  required VoidCallback onDone,
+  required VoidCallback? onTuneLive,
+  required DateTime Function() clock,
+}) =>
+    _BroadcastScheduleSheet(
+      schedule: schedule,
+      onOpened: null,
+      onDone: onDone,
+      archiveChanges:
+          Listenable.merge([index, storage.followedShowsListenable]),
+      match: (slot) => index.value.scheduleShows.match(slot),
+      isFollowed: storage.isShowFollowedSync,
+      onOpenShow: onOpenShow,
+      onTuneLive: onTuneLive,
+      clock: clock,
+    );
+
 class _BroadcastScheduleSheet extends StatefulWidget {
   const _BroadcastScheduleSheet({
     required this.schedule,
     required this.onOpened,
+    this.onDone,
     required this.archiveChanges,
     required this.match,
     required this.isFollowed,
@@ -268,6 +292,7 @@ class _BroadcastScheduleSheet extends StatefulWidget {
 
   final List<ScheduledShow> schedule;
   final VoidCallback? onOpened;
+  final VoidCallback? onDone;
   final Listenable archiveChanges;
   final Show? Function(ScheduledShow) match;
   final bool Function(String) isFollowed;
@@ -300,6 +325,14 @@ class _BroadcastScheduleSheetState extends State<_BroadcastScheduleSheet> {
     }
   }
 
+  @override
+  void didUpdateWidget(_BroadcastScheduleSheet oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.schedule != oldWidget.schedule) {
+      _schedule = BroadcastSchedule(widget.schedule, widget.clock());
+    }
+  }
+
   void _refreshSchedule([DateTime? day]) {
     setState(() {
       _schedule = BroadcastSchedule(widget.schedule, widget.clock());
@@ -310,7 +343,7 @@ class _BroadcastScheduleSheetState extends State<_BroadcastScheduleSheet> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_entrance != null) return;
+    if (widget.onDone != null || _entrance != null) return;
     final animation = _entrance = ModalRoute.of(context)!.animation!;
     animation.addStatusListener(_onStatus);
     _onStatus(animation.status);
@@ -333,6 +366,7 @@ class _BroadcastScheduleSheetState extends State<_BroadcastScheduleSheet> {
   // the whole sheet keeps it slightly ahead of the bottom edge of the screen.
   // Keep the full viewport once open, including during drags and dismissal.
   Widget _revealList(Widget list) {
+    if (widget.onDone != null) return list;
     final animation = _entrance!;
     return AnimatedBuilder(
       animation: animation,
@@ -377,13 +411,13 @@ class _BroadcastScheduleSheetState extends State<_BroadcastScheduleSheet> {
                 // Other days can add recordings without changing this row.
                 final latest = widget.match(show);
                 if (latest == null) return;
-                Navigator.pop(context);
+                if (widget.onDone == null) Navigator.pop(context);
                 widget.onOpenShow!(latest);
               }
             : null,
         onTuneLive: phase == SlotPhase.onAir && widget.onTuneLive != null
             ? () {
-                Navigator.pop(context);
+                if (widget.onDone == null) Navigator.pop(context);
                 widget.onTuneLive!();
               }
             : null,
@@ -409,7 +443,7 @@ class _BroadcastScheduleSheetState extends State<_BroadcastScheduleSheet> {
         liveDay != null && selectedDay != null && liveDay != selectedDay;
 
     return FractionallySizedBox(
-      heightFactor: 0.88,
+      heightFactor: widget.onDone == null ? 0.88 : 1,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -449,7 +483,7 @@ class _BroadcastScheduleSheetState extends State<_BroadcastScheduleSheet> {
                   tooltip: localizations.closeButtonTooltip,
                   icon:
                       Icon(Icons.close, color: context.appStyle.textSecondary),
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: widget.onDone ?? () => Navigator.pop(context),
                 ),
               ],
             ),

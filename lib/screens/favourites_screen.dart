@@ -243,7 +243,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
                         AppSpacing.sm,
                       ),
                       decoration: BoxDecoration(
-                        color: context.appStyle.background,
+                        color: theme.scaffoldBackgroundColor,
                         border: Border(
                           bottom: BorderSide(color: context.appStyle.outline),
                         ),
@@ -375,7 +375,8 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 380),
-        child: Padding(
+        child: SingleChildScrollView(
+          primary: false,
           padding: const EdgeInsets.all(AppSpacing.xl),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,

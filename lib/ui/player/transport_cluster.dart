@@ -13,11 +13,15 @@ class TransportCluster extends StatelessWidget {
     required this.scale,
     required this.onPrimaryPressed,
     this.compact = false,
+    this.hideSkip = false,
+    this.primarySize,
     this.onSkipBack,
     this.onSkipForward,
   });
 
   final bool compact;
+  final bool hideSkip;
+  final double? primarySize;
   final PlayerViewState viewState;
   final PlayerLayoutScale scale;
   final VoidCallback? onPrimaryPressed;
@@ -29,7 +33,7 @@ class TransportCluster extends StatelessWidget {
     final theme = Theme.of(context);
     final controlTheme = theme.extension<TransportControlTheme>() ??
         TransportControlTheme.standard();
-    final showSkipButtons = viewState.showTimeline;
+    final showSkipButtons = viewState.showTimeline && !hideSkip;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -46,7 +50,7 @@ class TransportCluster extends StatelessWidget {
         _PrimaryControl(
           isLoading: viewState.isLoading,
           isPlaying: viewState.isPlaying,
-          size: compact ? 48 : controlTheme.primarySize,
+          size: primarySize ?? (compact ? 48 : controlTheme.primarySize),
           iconColor: controlTheme.primaryIcon,
           background: controlTheme.primaryBackground,
           onPressed: viewState.isLoading ? null : onPrimaryPressed,

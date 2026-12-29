@@ -16,6 +16,7 @@ import 'episode_play_button.dart';
 import 'interactive_tile.dart';
 import 'played_badge.dart';
 import 'played_menu_item.dart';
+import 'tablet_layout.dart';
 
 // Re-export DownloadType for convenience
 export '../services/download_service.dart' show DownloadType;
@@ -133,6 +134,13 @@ class _EpisodeListItemState extends State<EpisodeListItem> {
   Future<void> _playEpisode() async {
     final episode = widget.episode;
     final player = widget.playerService;
+    if (TabletLayout.supported(context) &&
+        player.currentEpisode?.id == episode.id &&
+        !player.hasError &&
+        !player.isEpisodeRestored) {
+      if (!player.isLoading) await player.togglePlayPause();
+      return;
+    }
     if (player.currentEpisode?.id != episode.id ||
         player.hasError ||
         player.isEpisodeRestored) {
@@ -219,11 +227,19 @@ class _EpisodeListItemState extends State<EpisodeListItem> {
     // Following and Favourites use a compact play menu. Show details keep
     // the full title, aired date and direct favourite and download actions.
     final isFeed = widget.feed;
+    final tablet = TabletLayout.supported(context);
+    final inline = tablet && !widget.showShowName;
     final parts = episode.show.split(' - ');
     final repeats =
         episode.title == episode.show || episode.title == parts.join(' with ');
-    final title = isFeed && repeats ? parts.first : episode.title;
     final dateLabel = episode.dateLabel;
+    final splitHost = (isFeed || (tablet && widget.showShowName)) && repeats;
+    final dateTitle = inline && repeats && dateLabel != null;
+    final title = dateTitle
+        ? dateLabel
+        : splitHost
+            ? parts.first
+            : episode.title;
     final date = episode.date;
     const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     final aired = !widget.showShowName || date == null
@@ -234,9 +250,13 @@ class _EpisodeListItemState extends State<EpisodeListItem> {
           ].join(' · ');
     final notes = [
       if (widget.detail != null) widget.detail!,
-      if (isFeed && repeats && parts.length > 1) parts.skip(1).join(' - '),
-      if (widget.showShowName && !(isFeed && repeats)) episode.show,
-      if (!widget.showShowName && dateLabel != null) 'Aired $dateLabel',
+      if (splitHost && parts.length > 1) parts.skip(1).join(' - '),
+      if (widget.showShowName && !splitHost) episode.show,
+      if (!widget.showShowName && dateLabel != null && !dateTitle)
+        'Aired $dateLabel',
+      if (dateTitle && episode.recordingTime != null) episode.recordingTime!,
+      if (dateTitle && progress?.duration != null)
+        '${progress!.duration!.inMinutes} min',
       if (hasProgress && progressPercentage > 0)
         '${(progressPercentage * 100).toInt()}% played',
     ];
@@ -274,17 +294,18 @@ class _EpisodeListItemState extends State<EpisodeListItem> {
               style:
                   const ButtonStyle(overlayColor: InteractionLayer.transparent),
               tooltip: 'More options',
-              icon: Icon(Icons.more_vert,
+              icon: Icon(tablet ? Icons.more_horiz : Icons.more_vert,
                   size: 20, color: context.appStyle.textPrimary),
               padding: EdgeInsets.zero,
               onSelected: _handleMenuAction,
               itemBuilder: (context) => [
-                if (isFeed) ...[
-                  AppMenuItem(
-                      value: 'favourite',
-                      child: Text(_isFavourite
-                          ? 'Remove from favourites'
-                          : 'Add to favourites')),
+                if (isFeed || inline) ...[
+                  if (!inline)
+                    AppMenuItem(
+                        value: 'favourite',
+                        child: Text(_isFavourite
+                            ? 'Remove from favourites'
+                            : 'Add to favourites')),
                   if (DownloadService.isSupported)
                     EpisodeDownloadMenuItem(
                         episode: episode,
@@ -305,41 +326,56 @@ class _EpisodeListItemState extends State<EpisodeListItem> {
                 ),
               ],
             );
-            final actions = isFeed
+            final actions = inline
                 ? Row(mainAxisSize: MainAxisSize.min, children: [
-                    EpisodePlayButton(
-                        player: widget.playerService,
-                        episode: episode,
-                        show: widget.show,
-                        filled: true),
-                    menu
+                    IconButton(
+                        tooltip: _isFavourite
+                            ? 'Remove from favourites'
+                            : 'Add to favourites',
+                        icon: Icon(_isFavourite
+                            ? Icons.favorite
+                            : Icons.favorite_border),
+                        color: _isFavourite
+                            ? context.appStyle.signal
+                            : context.appStyle.textPrimary,
+                        onPressed: _toggleFavourite),
+                    menu,
                   ])
-                : ActionStrip.compact(
-                    raised: isCurrentEpisode,
-                    children: [
-                      if (widget.trailingActions != null)
-                        ...widget.trailingActions!
-                      else ...[
-                        StripAction(
-                          icon: Icon(_isFavourite
-                              ? Icons.favorite
-                              : Icons.favorite_border),
-                          label: _isFavourite
-                              ? 'Remove from favourites'
-                              : 'Add to favourites',
-                          selected: _isFavourite,
-                          onPressed: _toggleFavourite,
-                        ),
-                        if (DownloadService.isSupported)
-                          EpisodeDownloadButton(
-                            episode: widget.episode,
-                            service:
-                                widget.downloadService ?? DownloadService(),
-                          ),
-                      ],
-                      menu,
-                    ],
-                  );
+                : isFeed
+                    ? Row(mainAxisSize: MainAxisSize.min, children: [
+                        EpisodePlayButton(
+                            player: widget.playerService,
+                            episode: episode,
+                            show: widget.show,
+                            filled: true),
+                        menu
+                      ])
+                    : ActionStrip.compact(
+                        raised: isCurrentEpisode,
+                        children: [
+                          if (widget.trailingActions != null)
+                            ...widget.trailingActions!
+                          else ...[
+                            StripAction(
+                              icon: Icon(_isFavourite
+                                  ? Icons.favorite
+                                  : Icons.favorite_border),
+                              label: _isFavourite
+                                  ? 'Remove from favourites'
+                                  : 'Add to favourites',
+                              selected: _isFavourite,
+                              onPressed: _toggleFavourite,
+                            ),
+                            if (DownloadService.isSupported)
+                              EpisodeDownloadButton(
+                                episode: widget.episode,
+                                service:
+                                    widget.downloadService ?? DownloadService(),
+                              ),
+                          ],
+                          menu,
+                        ],
+                      );
             final metadata = Row(children: [
               PlayedOverlay(
                   badge: isCompleted
@@ -350,8 +386,22 @@ class _EpisodeListItemState extends State<EpisodeListItem> {
                         name: episode.show,
                         episode: episode,
                         show: widget.show,
-                        size: isFeed ? 60 : 52),
-                    if (!isFeed && isCurrentlyPlaying)
+                        size: tablet
+                            ? 64
+                            : isFeed
+                                ? 60
+                                : 52),
+                    if (tablet && !isFeed)
+                      Icon(
+                          isCurrentlyPlaying
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                          size: 31,
+                          color: Colors.white,
+                          shadows: const [
+                            Shadow(blurRadius: 8, color: Colors.black87)
+                          ])
+                    else if (!isFeed && isCurrentlyPlaying)
                       Icon(Icons.graphic_eq_rounded,
                           color: context.appStyle.signal,
                           shadows: [
@@ -366,6 +416,7 @@ class _EpisodeListItemState extends State<EpisodeListItem> {
                     Text(
                       title,
                       style: theme.textTheme.titleMedium?.copyWith(
+                        fontSize: tablet ? 19 : null,
                         color: isCurrentEpisode
                             ? context.appStyle.signal
                             : isCompleted

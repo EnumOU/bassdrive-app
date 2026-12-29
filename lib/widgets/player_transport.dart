@@ -25,6 +25,9 @@ class PlayerTransport extends StatelessWidget {
       required this.schedule,
       this.nowPlaying,
       this.liveStreamUrl,
+      this.onQueue,
+      this.favourite,
+      this.hideSkip = false,
       this.compact = false});
   final AudioPlayerService playerService;
   final StorageService storageService;
@@ -34,6 +37,9 @@ class PlayerTransport extends StatelessWidget {
   final String? nowPlaying;
   final String? liveStreamUrl;
   final bool compact;
+  final VoidCallback? onQueue;
+  final Widget? favourite;
+  final bool hideSkip;
 
   Future<void> _handlePlayButton() async {
     final hasContent =
@@ -56,22 +62,35 @@ class PlayerTransport extends StatelessWidget {
       viewState: state,
       scale: scale,
       compact: compact,
+      hideSkip: hideSkip,
+      primarySize: onQueue == null
+          ? null
+          : compact
+              ? 54
+              : state.showTimeline
+                  ? 68
+                  : 80,
       onPrimaryPressed:
           !state.hasContent && liveStreamUrl == null ? null : _handlePlayButton,
       onSkipBack: () => player.skipBackward(const Duration(seconds: 10)),
       onSkipForward: () => player.skipForward(const Duration(seconds: 10)),
     );
-    if (state.showTimeline || context.appStyle.isShortwave) return transport;
+    if (onQueue == null &&
+        (state.showTimeline || context.appStyle.isShortwave)) {
+      return transport;
+    }
     final gap = SizedBox(width: compact ? 10 : scale.transportGap);
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      SaveMomentButton(
-        playerService: playerService,
-        storageService: storageService,
-        nowPlaying: nowPlaying,
-        schedule: schedule,
-        enabled: state.isLive && state.isPlaying,
-        compact: compact,
-      ),
+      favourite ??
+          SaveMomentButton(
+            iconOnly: onQueue != null,
+            playerService: playerService,
+            storageService: storageService,
+            nowPlaying: nowPlaying,
+            schedule: schedule,
+            enabled: state.isLive && state.isPlaying,
+            compact: compact,
+          ),
       gap,
       transport,
       gap,
@@ -85,7 +104,8 @@ class PlayerTransport extends StatelessWidget {
             backgroundColor: context.appStyle.signal,
             textColor: context.appStyle.onSignal,
             child: const Icon(Icons.queue_music_rounded)),
-        onPressed: () => showUpNextSheet(context, player, storageService),
+        onPressed:
+            onQueue ?? () => showUpNextSheet(context, player, storageService),
       ),
     ]);
   }
@@ -99,6 +119,7 @@ class SaveMomentButton extends StatefulWidget {
     required this.schedule,
     required this.nowPlaying,
     this.enabled = true,
+    this.iconOnly = false,
     this.compact = false,
   });
   final AudioPlayerService playerService;
@@ -106,6 +127,7 @@ class SaveMomentButton extends StatefulWidget {
   final List<ScheduledShow> schedule;
   final String? nowPlaying;
   final bool enabled;
+  final bool iconOnly;
   final bool compact;
 
   @override
@@ -157,7 +179,7 @@ class _SaveMomentButtonState extends State<SaveMomentButton> {
   @override
   Widget build(BuildContext context) {
     final saved = _momentFeedback != null;
-    if (context.appStyle.isShortwave) {
+    if (context.appStyle.isShortwave && !widget.iconOnly) {
       return StripAction(
         tooltip: 'Save moment',
         icon: Icon(saved ? Icons.check_rounded : Icons.bookmark_add_outlined),
@@ -188,7 +210,20 @@ void showUpNextSheet(
     ),
     builder: (context) => SafeArea(
       top: false,
-      child: ListenableBuilder(
+      child: EpisodeQueue(player: player, storage: storage),
+    ),
+  );
+}
+
+class EpisodeQueue extends StatelessWidget {
+  const EpisodeQueue(
+      {super.key, required this.player, required this.storage, this.onDone});
+  final AudioPlayerService player;
+  final StorageService storage;
+  final VoidCallback? onDone;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
         listenable: player,
         builder: (context, _) {
           final queue = player.queue;
@@ -201,8 +236,8 @@ void showUpNextSheet(
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Flexible(
-                        child: Text('Up Next',
+                    Expanded(
+                        child: Text(onDone == null ? 'Up Next' : 'Queue',
                             style: context.appStyle.display(size: 28))),
                     if (queue.isNotEmpty)
                       StripAction(
@@ -211,6 +246,11 @@ void showUpNextSheet(
                         icon: const Icon(Icons.clear_all),
                         color: context.appStyle.error,
                       ),
+                    if (onDone != null)
+                      IconButton(
+                          tooltip: 'Close queue',
+                          icon: const Icon(Icons.close),
+                          onPressed: onDone),
                   ],
                 ),
               ),
@@ -236,16 +276,25 @@ void showUpNextSheet(
                     ),
                     itemBuilder: (context, index) {
                       final episode = queue[index];
+                      final tablet = onDone != null;
+                      final label = tablet && episode.dateLabel != null
+                          ? episode.dateLabel!
+                          : episode.show;
+                      final handle = Icon(Icons.drag_handle,
+                          color: context.appStyle.textMuted);
                       return InteractiveTile(
                         key: ValueKey(episode.id),
                         title: Text(
                           episode.title,
+                          style: tablet
+                              ? Theme.of(context).textTheme.titleLarge
+                              : null,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
                         subtitle: Row(children: [
                           Flexible(
-                              child: Text(episode.show,
+                              child: Text(label,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis)),
                           EpisodePlayedBadge(
@@ -258,10 +307,22 @@ void showUpNextSheet(
                           index: index,
                           child: Tooltip(
                             message: 'Reorder episode',
-                            child: Icon(
-                              Icons.drag_handle,
-                              color: context.appStyle.textMuted,
-                            ),
+                            child: !tablet
+                                ? handle
+                                : Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      handle,
+                                      const SizedBox(width: 14),
+                                      PlayerHeroCover(
+                                        name: episode.show,
+                                        episode: episode,
+                                        show: player
+                                            .showIndex?.shows[episode.show],
+                                        size: 52,
+                                      ),
+                                    ],
+                                  ),
                           ),
                         ),
                         trailing: ActionStrip.compact(raised: true, children: [
@@ -278,7 +339,5 @@ void showUpNextSheet(
             ],
           );
         },
-      ),
-    ),
-  );
+      );
 }

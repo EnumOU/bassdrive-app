@@ -13,6 +13,7 @@ import 'package:bassdrive_radio/models/listening_progress.dart';
 import 'package:bassdrive_radio/models/scheduled_show.dart';
 import 'package:bassdrive_radio/models/show.dart';
 import 'package:bassdrive_radio/screens/show_detail_screen.dart';
+import 'package:bassdrive_radio/screens/tablet_radio.dart';
 import 'package:bassdrive_radio/screens/listening_stats_screen.dart';
 import 'package:bassdrive_radio/widgets/full_player.dart';
 import 'package:bassdrive_radio/services/api_service.dart';
@@ -24,13 +25,16 @@ import 'package:bassdrive_radio/ui/player/horizon_painter.dart';
 import 'package:bassdrive_radio/ui/player/player_hero_cover.dart';
 import 'package:bassdrive_radio/ui/player/show_art.dart';
 import 'package:bassdrive_radio/ui/player/station_wordmark.dart';
+import 'package:bassdrive_radio/ui/player/tablet_player.dart';
 import 'package:bassdrive_radio/utils/platform_utils.dart';
 import 'package:bassdrive_radio/utils/theme.dart';
 import 'package:bassdrive_radio/utils/app_safe_area.dart';
 import 'package:bassdrive_radio/widgets/adaptive_navigation.dart';
 import 'package:bassdrive_radio/widgets/episode_list_item.dart';
 import 'package:bassdrive_radio/widgets/mini_player.dart';
+import 'package:bassdrive_radio/widgets/player_transport.dart';
 import 'package:bassdrive_radio/widgets/show_list_item.dart';
+import 'package:bassdrive_radio/widgets/tablet_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,6 +47,315 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await StorageService().initialize();
+  });
+
+  group('iPad', () {
+    setUpAll(AppStyle.loadFonts);
+
+    final now = DateTime(2026, 12, 28, 8);
+    final data = _archiveResponse({
+      'Monday': 'The Prague Connection - Blofeld',
+      'Tuesday': 'Translation Sound - Rogue State'
+    }).withSchedule([
+      ScheduledShow(
+          name: 'The Prague Connection',
+          start: now.subtract(const Duration(hours: 1)),
+          end: now.add(const Duration(hours: 1)),
+          location: 'Prague, Czechia'),
+      ScheduledShow(
+          name: 'Translation Sound',
+          start: now.add(const Duration(hours: 1)),
+          end: now.add(const Duration(hours: 3)),
+          location: 'London, UK'),
+    ]);
+
+    Future<_FakeAudioPlayerService> mount(WidgetTester tester,
+        {AppStyle style = AppStyle.jacket,
+        ApiService? api,
+        bool live = true,
+        Size size = const Size(1194, 834)}) async {
+      PlatformUtils.debugIsDesktopOverride = false;
+      addTearDown(() => PlatformUtils.debugIsDesktopOverride = null);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      tester.view.padding = const FakeViewPadding(top: 24, bottom: 20);
+      addTearDown(tester.view.reset);
+      final player = _FakeAudioPlayerService()
+        ..isLive = live
+        ..playbackState = live ? PlayerState.playing : PlayerState.idle;
+      await tester.pumpWidget(MaterialApp(
+          theme: AppTheme.forStyle(style),
+          home: HomeScreen(
+              apiService: api ?? _RefreshApiService(data, data),
+              playerService: player,
+              storageService: StorageService(),
+              now: () => now)));
+      await tester.pumpAndSettle();
+      return player;
+    }
+
+    Future<void> tap(WidgetTester tester, Finder target) async {
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+
+    for (final style in [AppStyle.jacket, AppStyle.shortwave]) {
+      testWidgets(
+          '${style.design.name} keeps playback beside the library and above it after rotation',
+          (tester) async {
+        final player = await mount(tester, style: style);
+        final deck = find.byType(TabletPlayer);
+        final library = find.byType(TabletRadio);
+        final full = tester.state(find.byType(FullPlayer));
+        expect(
+            tester.getRect(deck).right, lessThan(tester.getRect(library).left));
+        expect(find.byType(MiniPlayer), findsNothing);
+        expect(find.byType(RecordJacket),
+            style.isShortwave ? findsNothing : findsOneWidget);
+        expect(find.text('Full schedule'), findsOneWidget);
+        await tap(tester, find.byTooltip('Open show archive'));
+        expect(find.byType(ShowDetailScreen), findsOneWidget);
+        await tap(tester, find.text('Play latest'));
+        expect(player.currentEpisode,
+            same(data.archive['Monday']!.shows.first.episodes.first));
+        expect(player.episodeStarts, 1);
+        expect(find.byType(ShowDetailScreen), findsOneWidget);
+        expect(find.byType(Slider), findsOneWidget);
+        await tap(tester, find.byTooltip('Forward 10 seconds'));
+        expect(player.skips, [const Duration(seconds: 10)]);
+        await tester.enterText(find.byType(TextField), 'Prague');
+        await tester.pump();
+        tester.view.physicalSize = const Size(834, 1194);
+        await tester.pumpAndSettle();
+        expect(find.text('Prague'), findsOneWidget);
+        expect(tester.getRect(deck).bottom,
+            lessThan(tester.getRect(find.byType(ShowDetailScreen)).top));
+        expect(tester.state(find.byType(FullPlayer)), same(full));
+        tester.view.physicalSize = const Size(586, 834);
+        await tester.pumpAndSettle();
+        expect(
+            tester.widget<TabletPlayer>(deck).mode, TabletPlayerMode.compact);
+        expect(find.text('Prague'), findsOneWidget);
+        await tap(tester, find.bySemanticsLabel('Pause'));
+        expect(player.playPauseCalls, 1);
+        await tap(tester, find.text('Back to live'));
+        expect(player.liveStarts, [data.live]);
+        expect(find.byType(ShowDetailScreen), findsOneWidget);
+        await tap(tester, find.byType(BackButton));
+        expect(library, findsOneWidget);
+        expect(tester.widget<TabletPlayer>(deck).mode, TabletPlayerMode.across);
+        expect(player.episodeStarts, 1);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+    }
+
+    testWidgets('browser, queue, schedule and search stay in the library',
+        (tester) async {
+      final player = await mount(tester);
+      await tap(tester, find.text('Full schedule'));
+      expect(find.text('Broadcast schedule'), findsOneWidget);
+      await tap(tester, find.byTooltip('Close'));
+      await tap(tester, find.text('Translation Sound').first);
+      expect(find.byType(ShowDetailScreen), findsOneWidget);
+      await tap(tester, find.byType(BackButton));
+      await tap(tester, find.text('Archive').first);
+      expect(find.byType(ShowListItem), findsOneWidget);
+      await tap(tester, find.byTooltip('Filter by weekday'));
+      await tap(
+          tester, find.widgetWithText(CheckedPopupMenuItem<String>, 'Tuesday'));
+      expect(tester.widget<ShowListItem>(find.byType(ShowListItem)).show.id,
+          'Translation Sound - Rogue State');
+      await tap(tester, find.byTooltip('Follow show'));
+      await tap(tester, find.text('Following'));
+      expect(find.byTooltip('Unfollow show'), findsOneWidget);
+      await tap(tester, find.byTooltip('Search shows and episodes'));
+      await tester.enterText(find.byType(TextField), 'Prague');
+      await tester.pumpAndSettle();
+      await tap(tester, find.byType(ShowListItem));
+      expect(find.byType(ShowDetailScreen), findsOneWidget);
+      await tap(tester, find.byType(BackButton));
+      expect(find.text('Prague'), findsOneWidget);
+      await tap(tester, find.text('Done'));
+      expect(find.byTooltip('Unfollow show'), findsOneWidget);
+      await tap(tester, find.text('Latest'));
+      expect(find.byType(ShowListItem), findsNWidgets(2));
+      await tap(tester, find.byTooltip('Up Next'));
+      expect(find.byType(EpisodeQueue), findsOneWidget);
+      await tap(tester, find.byTooltip('Close queue'));
+      await tap(tester, find.text('Favourites').first);
+      expect(find.text('No favourites yet'), findsOneWidget);
+      await tap(tester, find.text('Downloads').first);
+      expect(find.text('No Downloads'), findsOneWidget);
+      await tap(tester, find.byTooltip('Player options'));
+      await tap(tester, find.text('Saved moments'));
+      expect(find.byType(TabletPlayer), findsOneWidget);
+      await tap(tester, find.text('Done'));
+      expect(find.text('No Downloads'), findsOneWidget);
+      expect(player.episodeStarts, 0);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets(
+        'recent sets react to saved progress and omit played or current recordings',
+        (tester) async {
+      final player = await mount(tester);
+      final storage = StorageService();
+      final episode = data.archive['Tuesday']!.shows.first.episodes.first;
+      expect(find.text('Monday shows'), findsOneWidget);
+      await storage.saveProgress(_progressFor(episode, now));
+      await tester.pumpAndSettle();
+      expect(find.text('Continue listening'), findsOneWidget);
+      await tap(tester, find.text('See all'));
+      expect(find.byType(EpisodeListItem), findsOneWidget);
+      await tap(tester, find.text('Done'));
+      // The service restores the stored position before reporting playback.
+      player.emitPosition(const Duration(minutes: 12));
+      await tap(tester, find.text('46m left'));
+      expect(player.currentEpisode?.id, episode.id);
+      expect(find.text('Continue listening'), findsNothing);
+      await tap(tester, find.text('Back to live'));
+      expect(find.text('Continue listening'), findsOneWidget);
+      await storage.markEpisodeCompleted(episode.id);
+      await tester.pumpAndSettle();
+      expect(find.text('Continue listening'), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets(
+        'loads one day for discovery and resolves the full show on demand',
+        (tester) async {
+      final api = _V2ProgressiveApiService(updated: now, days: data.archive);
+      await mount(tester, api: api);
+      expect(api.dayFetchCalls, ['Monday']);
+      await tap(tester, find.text('The Prague Connection').first);
+      expect(api.dayFetchCalls, ['Monday', 'Tuesday']);
+      expect(find.byType(ShowDetailScreen), findsOneWidget);
+      expect(find.byType(TabletPlayer), findsOneWidget);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets(
+        'resizing and the keyboard leave the library usable with larger text',
+        (tester) async {
+      final player = await mount(tester);
+      await tap(tester, find.text('Downloads').first);
+      await tap(tester, find.text('Favourites').first);
+      await tap(tester, find.text('Archive').first);
+      await tap(tester, find.byType(ShowListItem));
+      await tap(tester, find.text('Play latest'));
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final (width, height, scale) in [
+        (1024, 768, 1.1),
+        (744, 1133, 1.1),
+        (520, 700, 1.4),
+        (980, 600, 1.4),
+        (1366, 1024, 1.6),
+        (834, 1194, 1.6),
+      ]) {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        tester.view.physicalSize = Size(width.toDouble(), height.toDouble());
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: 'at $width x $height');
+        expect(find.byType(ShowDetailScreen), findsOneWidget);
+        expect(find.bySemanticsLabel('Pause'), findsOneWidget);
+      }
+      tester.view.viewInsets = const FakeViewPadding(bottom: 360);
+      await tap(tester, find.byTooltip('Search shows and episodes'));
+      await tester.enterText(find.byType(TextField), 'Prague');
+      await tester.pumpAndSettle();
+      expect(find.byType(ShowListItem), findsOneWidget);
+      expect(player.episodeStarts, 1);
+      expect(
+          tester.getRect(find.byType(TextField)).bottom, lessThan(1194 - 360));
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets(
+        'empty libraries fit a short window and the navigation scales down',
+        (tester) async {
+      await mount(tester);
+      await tap(tester, find.text('Downloads').first);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final (width, height, scale) in [
+        (994, 768, 1.12),
+        (773, 1024, 1.12),
+        (553, 834, 1.12),
+        (520, 640, 1.45),
+        (977, 529, 1.6),
+      ]) {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        tester.view.physicalSize = Size(width.toDouble(), height.toDouble());
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: 'at $width x $height');
+      }
+      await tap(
+          tester,
+          find
+              .descendant(
+                  of: find.byType(TabletLayout),
+                  matching: find.byIcon(Icons.favorite_outline))
+              .first);
+      expect(find.text('No favourites yet'), findsOneWidget);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets(
+        'a first launch can tune live from the library without starting audio on its own',
+        (tester) async {
+      final player = await mount(tester, live: false);
+      expect(player.liveStarts, isEmpty);
+      expect(find.text('Monday shows'), findsOneWidget);
+      await tap(tester, find.text('Archive').first);
+      await tap(tester, find.bySemanticsLabel('Play'));
+      expect(player.liveStarts, [data.live]);
+      expect(find.byType(ShowListItem), findsOneWidget);
+      expect(find.byType(MiniPlayer), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets(
+        'a saved recording and the queue use the same persistent player',
+        (tester) async {
+      final episode = data.archive['Monday']!.shows.first.episodes.first;
+      final queued = data.archive['Tuesday']!.shows.first.episodes.first;
+      final player = await mount(tester);
+      await tap(tester, find.byTooltip('Open show archive'));
+      await tap(tester, find.text('Play latest'));
+      await tap(
+          tester,
+          find.descendant(
+              of: find.byType(TabletPlayer),
+              matching: find.byTooltip('Add to favourites')));
+      await tap(tester, find.text('Favourites').first);
+      final saved = find.byType(EpisodeListItem);
+      expect(tester.widget<EpisodeListItem>(saved).episode.id, episode.id);
+      await tap(tester,
+          find.descendant(of: saved, matching: find.byType(PlayerHeroCover)));
+      expect(player.playPauseCalls, 1);
+      expect(player.episodeStarts, 1);
+      player.addToQueue(queued);
+      await tester.pumpAndSettle();
+      await tap(tester, find.byTooltip('Up Next'));
+      final art = find.descendant(
+          of: find.byType(EpisodeQueue),
+          matching: find.byType(PlayerHeroCover));
+      expect(tester.widget<PlayerHeroCover>(art).episode, same(queued));
+      await tap(tester, find.text(queued.title));
+      expect(player.currentEpisode, same(queued));
+      expect(player.queue, isEmpty);
+      await tap(tester, find.byTooltip('Close queue'));
+      expect(saved, findsOneWidget);
+      expect(player.episodeStarts, 2);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('a phone in either orientation keeps mobile navigation',
+        (tester) async {
+      await mount(tester, size: const Size(440, 956));
+      for (final size in [
+        const Size(440, 956),
+        const Size(956, 440),
+        const Size(390, 834)
+      ]) {
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        expect(find.byType(AdaptiveNavigation), findsOneWidget);
+        expect(find.byType(TabletLayout), findsNothing);
+      }
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
   });
 
   group('paired designs', () {

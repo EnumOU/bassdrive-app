@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../models/episode.dart';
-import '../ui/player/record_jacket.dart';
 import '../models/scheduled_show.dart';
 import '../models/show.dart';
 import '../models/show_index.dart';
@@ -11,6 +10,8 @@ import '../services/audio_player_service.dart';
 import '../services/download_service.dart';
 import '../services/storage_service.dart';
 import '../ui/player/player_primitives.dart';
+import '../ui/player/record_jacket.dart';
+import '../ui/player/tablet_player.dart';
 import '../ui/player/volume_control.dart';
 import '../ui/theme/app_theme_tokens.dart';
 import '../ui/theme/interaction.dart';
@@ -20,12 +21,13 @@ import 'action_strip.dart';
 import 'broadcast_schedule.dart';
 import 'enum_support.dart';
 import 'episode_download_button.dart';
+import 'interactive_tile.dart';
+import 'live_moments.dart';
 import 'played_badge.dart';
 import 'played_menu_item.dart';
 import 'player_transport.dart';
-import 'live_moments.dart';
 import 'settings_sheet.dart';
-import 'interactive_tile.dart';
+import 'tablet_layout.dart';
 
 class FullPlayer extends StatefulWidget {
   final AudioPlayerService playerService;
@@ -34,6 +36,9 @@ class FullPlayer extends StatefulWidget {
   final String? liveStreamUrl;
   final String? nowPlaying;
   final bool hasSidebar;
+  final TabletPlayerMode? tabletMode;
+  final ValueChanged<TabletPanel>? onPanel;
+  final DateTime Function() now;
   final List<ScheduledShow> schedule;
   final List<Show> archiveShows;
   final ValueNotifier<ShowIndex>? showIndex;
@@ -51,6 +56,9 @@ class FullPlayer extends StatefulWidget {
     this.downloadService,
     this.nowPlaying,
     this.hasSidebar = false,
+    this.tabletMode,
+    this.onPanel,
+    this.now = DateTime.now,
     this.schedule = const [],
     this.archiveShows = const [],
     this.showIndex,
@@ -62,6 +70,10 @@ class FullPlayer extends StatefulWidget {
   });
 
   Future<void> openMoments(BuildContext context) async {
+    if (onPanel != null) {
+      onPanel!(TabletPanel.moments);
+      return;
+    }
     final closed = onScheduleClosed;
     final storage = storageService;
     final player = playerService;
@@ -80,6 +92,10 @@ class FullPlayer extends StatefulWidget {
   }
 
   Future<void> openBroadcastSchedule(BuildContext context) async {
+    if (onPanel != null) {
+      onPanel!(TabletPanel.schedule);
+      return;
+    }
     final liveUrl = liveStreamUrl;
     final canTuneLive =
         liveUrl != null && !(playerService.isLive && playerService.isPlaying);
@@ -105,126 +121,61 @@ class FullPlayer extends StatefulWidget {
     }
   }
 
-  @override
-  State<FullPlayer> createState() => _FullPlayerState();
-}
-
-class _FullPlayerState extends State<FullPlayer> {
-  bool _isFavourite = false;
-  Timer? _slotChange;
-
-  void _watchSlot() {
-    _slotChange?.cancel();
-    final now = DateTime.now();
-    DateTime? next;
-    for (final show in widget.schedule) {
-      for (final boundary in [show.start, show.end]) {
-        if (boundary.isAfter(now) &&
-            (next == null || boundary.isBefore(next))) {
-          next = boundary;
-        }
-      }
-    }
-    if (next != null) {
-      _slotChange = Timer(next.difference(now), () {
-        setState(() {});
-        _watchSlot();
-      });
-    }
-  }
-
-  @override
-  void didUpdateWidget(FullPlayer oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.schedule != oldWidget.schedule) _watchSlot();
-  }
-
-  String? _loadedEpisodeId;
-
-  @override
-  void initState() {
-    super.initState();
-    _watchSlot();
-    _syncEpisodeStatus();
-    widget.playerService.addListener(_syncEpisodeStatus);
-    widget.storageService.favouritesListenable
-        .addListener(_onFavouritesChanged);
-  }
-
-  @override
-  void dispose() {
-    _slotChange?.cancel();
-    widget.playerService.removeListener(_syncEpisodeStatus);
-    widget.storageService.favouritesListenable
-        .removeListener(_onFavouritesChanged);
-    super.dispose();
-  }
-
-  void _onFavouritesChanged() {
-    final episodeId = widget.playerService.currentEpisode?.id;
-    if (episodeId == null || !mounted) return;
-    final fav = widget.storageService.isFavouriteSync(episodeId);
-    if (fav != _isFavourite) {
-      setState(() => _isFavourite = fav);
-    }
-  }
-
-  Future<void> _syncEpisodeStatus() async {
-    final episodeId = widget.playerService.currentEpisode?.id;
-    if (episodeId == _loadedEpisodeId) return;
-    _loadedEpisodeId = episodeId;
-    if (episodeId == null) {
-      if (mounted) setState(() => _isFavourite = false);
-      return;
-    }
-    final fav = await widget.storageService.isFavourite(episodeId);
-    if (mounted && _loadedEpisodeId == episodeId) {
-      setState(() => _isFavourite = fav);
-    }
-  }
-
-  Future<void> _toggleFavourite() async {
-    final episode = widget.playerService.currentEpisode;
-    if (episode == null) return;
-    await widget.storageService.toggleFavourite(episode.id);
-    final fav = await widget.storageService.isFavourite(episode.id);
-    if (mounted) {
-      setState(() => _isFavourite = fav);
-    }
-  }
-
-  Widget _buildSleepTimerButton(BuildContext context) {
-    final service = widget.playerService;
-    void openSheet() => _showSleepTimerSheet(context);
-
-    final remaining = service.sleepTimerRemaining;
-    final label = remaining == null ? 'END' : _formatSleepCountdown(remaining);
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.xs),
-      child: StripAction(
-        tooltip: 'Sleep timer',
-        icon: const Icon(Icons.bedtime),
-        label: label,
-        semanticsLabel: remaining == null ? 'End of episode' : null,
-        color: context.appStyle.signal,
-        onPressed: openSheet,
-      ),
+  Widget options(BuildContext context, {Episode? episode, String? link}) {
+    PopupMenuItem<VoidCallback> item(
+            IconData icon, String label, VoidCallback action) =>
+        AppMenuItem(
+            value: action,
+            child: Row(children: [
+              Icon(icon, size: 20),
+              const SizedBox(width: 12),
+              Flexible(child: Text(label)),
+            ]));
+    return PopupMenuButton<VoidCallback>(
+      style: const ButtonStyle(overlayColor: InteractionLayer.transparent),
+      tooltip: 'Player options',
+      icon: Icon(Icons.more_horiz, color: context.appStyle.textPrimary),
+      onSelected: (action) => action(),
+      itemBuilder: (_) => [
+        if (episode != null)
+          playedMenuItem<VoidCallback>(context, storageService, episode),
+        if (showIndex != null)
+          item(Icons.bookmarks_outlined, 'Saved moments',
+              () => openMoments(context)),
+        if (onPanel != null) ...[
+          item(Icons.queue_music_rounded, 'Queue',
+              () => onPanel!(TabletPanel.queue)),
+          item(Icons.history, 'Listening history',
+              () => onPanel!(TabletPanel.history)),
+          if (episode != null && DownloadService.isSupported)
+            item(
+                Icons.download_outlined,
+                'Download episode',
+                () => downloadEpisodeWithFeedback(
+                    context, episode, downloadService ?? DownloadService())),
+          item(Icons.volunteer_activism_outlined, 'Donate',
+              () => donateToBassdrive(context)),
+        ],
+        item(Icons.bedtime_outlined, 'Sleep timer',
+            () => _showSleepTimerSheet(context)),
+        if (schedule.isNotEmpty)
+          item(Icons.calendar_month_outlined, 'Broadcast schedule',
+              () => openBroadcastSchedule(context)),
+        if (link != null)
+          item(
+              Icons.share_outlined,
+              'Copy link',
+              () => copyLink(context, link,
+                  successMessage:
+                      episode != null ? 'Episode link copied' : 'Link copied')),
+        item(Icons.settings_outlined, 'Settings',
+            () => showSettingsSheet(context, storageService: storageService)),
+      ],
     );
   }
 
-  String _formatSleepCountdown(Duration remaining) {
-    final totalSeconds =
-        (remaining.inMicroseconds / Duration.microsecondsPerSecond).ceil();
-    final hours = totalSeconds ~/ 3600;
-    final minutes = totalSeconds ~/ 60 % 60;
-    final seconds = (totalSeconds % 60).toString().padLeft(2, '0');
-    return hours > 0
-        ? '$hours:${minutes.toString().padLeft(2, '0')}:$seconds'
-        : '$minutes:$seconds';
-  }
-
   void _showSleepTimerSheet(BuildContext context) {
-    final service = widget.playerService;
+    final service = playerService;
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: context.appStyle.surface,
@@ -305,6 +256,124 @@ class _FullPlayerState extends State<FullPlayer> {
   }
 
   @override
+  State<FullPlayer> createState() => _FullPlayerState();
+}
+
+class _FullPlayerState extends State<FullPlayer> {
+  bool _isFavourite = false;
+  Timer? _slotChange;
+
+  void _watchSlot() {
+    _slotChange?.cancel();
+    final now = widget.now();
+    DateTime? next;
+    for (final show in widget.schedule) {
+      for (final boundary in [show.start, show.end]) {
+        if (boundary.isAfter(now) &&
+            (next == null || boundary.isBefore(next))) {
+          next = boundary;
+        }
+      }
+    }
+    if (next != null) {
+      _slotChange = Timer(next.difference(now), () {
+        setState(() {});
+        _watchSlot();
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(FullPlayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.schedule != oldWidget.schedule) _watchSlot();
+  }
+
+  String? _loadedEpisodeId;
+
+  @override
+  void initState() {
+    super.initState();
+    _watchSlot();
+    _syncEpisodeStatus();
+    widget.playerService.addListener(_syncEpisodeStatus);
+    widget.storageService.favouritesListenable
+        .addListener(_onFavouritesChanged);
+  }
+
+  @override
+  void dispose() {
+    _slotChange?.cancel();
+    widget.playerService.removeListener(_syncEpisodeStatus);
+    widget.storageService.favouritesListenable
+        .removeListener(_onFavouritesChanged);
+    super.dispose();
+  }
+
+  void _onFavouritesChanged() {
+    final episodeId = widget.playerService.currentEpisode?.id;
+    if (episodeId == null || !mounted) return;
+    final fav = widget.storageService.isFavouriteSync(episodeId);
+    if (fav != _isFavourite) {
+      setState(() => _isFavourite = fav);
+    }
+  }
+
+  Future<void> _syncEpisodeStatus() async {
+    final episodeId = widget.playerService.currentEpisode?.id;
+    if (episodeId == _loadedEpisodeId) return;
+    _loadedEpisodeId = episodeId;
+    if (episodeId == null) {
+      if (mounted) setState(() => _isFavourite = false);
+      return;
+    }
+    final fav = await widget.storageService.isFavourite(episodeId);
+    if (mounted && _loadedEpisodeId == episodeId) {
+      setState(() => _isFavourite = fav);
+    }
+  }
+
+  Future<void> _toggleFavourite() async {
+    final episode = widget.playerService.currentEpisode;
+    if (episode == null) return;
+    await widget.storageService.toggleFavourite(episode.id);
+    final fav = await widget.storageService.isFavourite(episode.id);
+    if (mounted) {
+      setState(() => _isFavourite = fav);
+    }
+  }
+
+  Widget _buildSleepTimerButton(BuildContext context) {
+    final service = widget.playerService;
+    void openSheet() => widget._showSleepTimerSheet(context);
+
+    final remaining = service.sleepTimerRemaining;
+    final label = remaining == null ? 'END' : _formatSleepCountdown(remaining);
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.xs),
+      child: StripAction(
+        tooltip: 'Sleep timer',
+        icon: const Icon(Icons.bedtime),
+        label: label,
+        semanticsLabel: remaining == null ? 'End of episode' : null,
+        color: context.appStyle.signal,
+        onPressed: openSheet,
+      ),
+    );
+  }
+
+  String _formatSleepCountdown(Duration remaining) {
+    final totalSeconds =
+        (remaining.inMicroseconds / Duration.microsecondsPerSecond).ceil();
+    final hours = totalSeconds ~/ 3600;
+    final minutes = totalSeconds ~/ 60 % 60;
+    final seconds = (totalSeconds % 60).toString().padLeft(2, '0');
+    return hours > 0
+        ? '$hours:${minutes.toString().padLeft(2, '0')}:$seconds'
+        : '$minutes:$seconds';
+  }
+
+  @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: widget.playerService,
@@ -323,48 +392,6 @@ class _FullPlayerState extends State<FullPlayer> {
           child: const Text('Donate'),
         ),
       );
-
-  Widget _menu({Episode? episode, String? link}) {
-    PopupMenuItem<VoidCallback> item(
-            IconData icon, String label, VoidCallback action) =>
-        AppMenuItem(
-            value: action,
-            child: Row(children: [
-              Icon(icon, size: 20),
-              const SizedBox(width: 12),
-              Flexible(child: Text(label)),
-            ]));
-    return PopupMenuButton<VoidCallback>(
-      style: const ButtonStyle(overlayColor: InteractionLayer.transparent),
-      tooltip: 'Player options',
-      icon: Icon(Icons.more_horiz, color: context.appStyle.textPrimary),
-      onSelected: (action) => action(),
-      itemBuilder: (_) => [
-        if (episode != null)
-          playedMenuItem<VoidCallback>(context, widget.storageService, episode),
-        if (widget.showIndex != null)
-          item(Icons.bookmarks_outlined, 'Saved moments',
-              () => widget.openMoments(context)),
-        item(Icons.bedtime_outlined, 'Sleep timer',
-            () => _showSleepTimerSheet(context)),
-        if (widget.schedule.isNotEmpty)
-          item(Icons.calendar_month_outlined, 'Broadcast schedule',
-              () => widget.openBroadcastSchedule(context)),
-        if (link != null)
-          item(
-              Icons.share_outlined,
-              'Copy link',
-              () => copyLink(context, link,
-                  successMessage:
-                      episode != null ? 'Episode link copied' : 'Link copied')),
-        item(
-            Icons.settings_outlined,
-            'Settings',
-            () => showSettingsSheet(context,
-                storageService: widget.storageService)),
-      ],
-    );
-  }
 
   Widget _actions(Episode? episode) {
     final player = widget.playerService;
@@ -419,13 +446,21 @@ class _FullPlayerState extends State<FullPlayer> {
       onPressed: () => widget.playerService.playLiveStream(liveUrl),
       icon: Icon(Icons.graphic_eq_rounded,
           size: 18, color: context.appStyle.onAir),
-      label: const Text('Switch to live'),
+      label:
+          Text(widget.tabletMode == null ? 'Switch to live' : 'Back to live'),
       style: InteractionLayer.buttonStyle(InteractionLayer.row)
           .merge(OutlinedButton.styleFrom(
-        foregroundColor: context.appStyle.textPrimary,
-        backgroundColor: context.appStyle.background.withValues(alpha: 0.19),
-        side: BorderSide(
-            color: context.appStyle.textPrimary.withValues(alpha: 0.5)),
+        foregroundColor: widget.tabletMode == null
+            ? context.appStyle.textPrimary
+            : context.appStyle.signal,
+        backgroundColor: widget.tabletMode == null
+            ? context.appStyle.background.withValues(alpha: 0.19)
+            : context.appStyle.signalSurface,
+        shape: widget.tabletMode == null ? null : const StadiumBorder(),
+        side: widget.tabletMode != null
+            ? BorderSide.none
+            : BorderSide(
+                color: context.appStyle.textPrimary.withValues(alpha: 0.5)),
         textStyle:
             Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 14),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -497,7 +532,8 @@ class _FullPlayerState extends State<FullPlayer> {
               const Flexible(child: Text('Reconnecting…')),
             if (widget.hasSidebar && episode == null) const Spacer(),
             if (!widget.hasSidebar && episode == null) _donateButton(),
-            _menu(episode: episode, link: episode?.streamUrl ?? liveUrl),
+            widget.options(context,
+                episode: episode, link: episode?.streamUrl ?? liveUrl),
           ]),
         ),
       ),
@@ -610,7 +646,7 @@ class _FullPlayerState extends State<FullPlayer> {
           middle: widget.hasSidebar ? null : const StationWordmark(width: 142),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
             if (!widget.hasSidebar && episode == null) _donateButton(),
-            _menu(
+            widget.options(context,
                 episode: episode,
                 link: episode?.streamUrl ?? widget.liveStreamUrl)
           ]),
@@ -619,7 +655,13 @@ class _FullPlayerState extends State<FullPlayer> {
 
   Widget _source(PlayerViewState state, Episode? episode) {
     final label = Theme.of(context).textTheme.bodyMedium?.copyWith(
-        color: context.appStyle.textSecondary, fontFeatures: AppStyle.tabular);
+        fontSize: widget.tabletMode == null
+            ? null
+            : widget.tabletMode == TabletPlayerMode.side
+                ? 17
+                : 15,
+        color: context.appStyle.textSecondary,
+        fontFeatures: AppStyle.tabular);
     if (episode != null) {
       final liveUrl = widget.liveStreamUrl;
       return Row(children: [
@@ -654,8 +696,9 @@ class _FullPlayerState extends State<FullPlayer> {
             Icon(Icons.circle, size: 8, color: context.appStyle.signal),
             const SizedBox(width: 6),
             Text('LIVE',
-                style: context.appStyle
-                    .kicker(size: 12, color: context.appStyle.signal)),
+                style: context.appStyle.kicker(
+                    size: widget.tabletMode == null ? 12 : 14,
+                    color: context.appStyle.signal)),
           ]),
           if (widget.playerService.isReconnecting)
             Text('Reconnecting…', style: label)
@@ -677,9 +720,23 @@ class _FullPlayerState extends State<FullPlayer> {
     return () => open(state.slot?.name ?? state.title);
   }
 
+  Widget _cover(PlayerViewState state, Episode? episode) => PlayedOverlay(
+        badge: episode == null
+            ? null
+            : EpisodePlayedBadge(
+                episode: episode,
+                storage: widget.storageService,
+                style: PlayedStyle.cover),
+        child: PlayerHeroCover(
+          name: state.coverName,
+          episode: episode,
+          show: widget.showIndex?.value.shows[episode?.show],
+        ),
+      );
+
   Widget _buildPlayer(BuildContext context) {
     final player = widget.playerService;
-    final now = DateTime.now();
+    final now = widget.now();
     final slot = widget.schedule
         .where((s) => !s.start.isAfter(now) && s.end.isAfter(now))
         .firstOrNull;
@@ -687,6 +744,69 @@ class _FullPlayerState extends State<FullPlayer> {
         nowPlaying: widget.nowPlaying, slot: slot);
     final episode = state.isLive ? null : player.currentEpisode;
     final liveUrl = widget.liveStreamUrl;
+    final mode = widget.tabletMode;
+    if (mode != null) {
+      final compact = mode == TabletPlayerMode.compact;
+      final onPanel = widget.onPanel;
+      final style = context.appStyle;
+      final size = MediaQuery.sizeOf(context);
+      final scale = PlayerLayoutScale.forViewport(size.width, size.height);
+      return TabletPlayer(
+        mode: mode,
+        state: state,
+        onOpen: _openArchive(state, episode),
+        cover: _cover(state, episode),
+        source: episode == null
+            ? _source(state, null)
+            : Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                children: [
+                  Text('ARCHIVE',
+                      style: style.kicker(size: 13, color: style.signal)),
+                  if (liveUrl != null) _switchToLive(liveUrl),
+                ],
+              ),
+        timeline: episode == null
+            ? null
+            : TimelineProgressRow(
+                key: ValueKey(episode.id),
+                viewState: state,
+                scale: scale,
+                dense: compact,
+                onSeek: player.seek),
+        transport: PlayerTransport(
+          playerService: player,
+          storageService: widget.storageService,
+          state: state,
+          scale: scale,
+          schedule: widget.schedule,
+          liveStreamUrl: liveUrl,
+          nowPlaying: widget.nowPlaying,
+          compact: compact ||
+              (mode == TabletPlayerMode.across &&
+                  (size.width < 740 || episode != null)),
+          hideSkip: compact,
+          favourite: episode == null
+              ? null
+              : IconButton(
+                  tooltip: _isFavourite
+                      ? 'Remove from favourites'
+                      : 'Add to favourites',
+                  icon: Icon(
+                      _isFavourite ? Icons.favorite : Icons.favorite_border),
+                  color: _isFavourite ? style.signal : style.textPrimary,
+                  onPressed: _toggleFavourite),
+          onQueue: onPanel == null ? null : () => onPanel(TabletPanel.queue),
+        ),
+        timer: player.hasSleepTimer ? _buildSleepTimerButton(context) : null,
+        error: player.hasError
+            ? _PlaybackErrorBanner(
+                message: player.error ?? 'Playback stopped. Try again.')
+            : null,
+      );
+    }
     final location = state.slot?.location;
     final subtitle = liveUrl == null && !state.hasContent
         ? (DownloadService.isSupported
@@ -739,19 +859,7 @@ class _FullPlayerState extends State<FullPlayer> {
       final jacket = RecordJacket(
         side: scale.posterHeight(archive: archive),
         onOpen: open,
-        cover: PlayedOverlay(
-          badge: episode == null
-              ? null
-              : EpisodePlayedBadge(
-                  episode: episode,
-                  storage: widget.storageService,
-                  style: PlayedStyle.cover),
-          child: PlayerHeroCover(
-            name: state.coverName,
-            episode: episode,
-            show: widget.showIndex?.value.shows[episode?.show],
-          ),
-        ),
+        cover: _cover(state, episode),
       );
       final controls = Column(children: [
         if (player.hasError)

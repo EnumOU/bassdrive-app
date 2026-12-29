@@ -21,6 +21,8 @@ import 'show_detail_screen.dart';
 
 class ArchiveScreen extends StatefulWidget {
   final Map<String, ArchiveDay> archive;
+  final bool tablet, searchOnly;
+  final VoidCallback? onCloseSearch, onHistory;
   final ShowIndex? showIndex;
   final List<String>? availableDays;
   final DateTime Function() now;
@@ -37,6 +39,10 @@ class ArchiveScreen extends StatefulWidget {
   const ArchiveScreen({
     super.key,
     required this.archive,
+    this.tablet = false,
+    this.searchOnly = false,
+    this.onCloseSearch,
+    this.onHistory,
     this.showIndex,
     this.availableDays,
     this.now = DateTime.now,
@@ -80,6 +86,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   static const _followingTab = 1;
   static const _firstDayTab = 2;
   int? _lastRequestedTabIndex;
+  String? _tabletDay;
 
   List<String> get _days =>
       widget.availableDays ?? widget.archive.keys.toList();
@@ -88,11 +95,16 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   void initState() {
     super.initState();
     _tabController = _createTabController(_days);
+    if (widget.tablet && _tabController.index >= _firstDayTab) {
+      _tabletDay = _days[_tabController.index - _firstDayTab];
+    }
     _tabController.addListener(_onTabChanged);
     _index = widget.showIndex ?? ShowIndex(widget.archive);
-    _recentProgress = widget.storageService.getRecentProgress(limit: 10);
-    widget.storageService.progressListenable
-        .addListener(_refreshRecentProgress);
+    if (!widget.tablet) {
+      _recentProgress = widget.storageService.getRecentProgress(limit: 10);
+      widget.storageService.progressListenable
+          .addListener(_refreshRecentProgress);
+    }
     widget.storageService.followedShowsListenable
         .addListener(_refreshFollowedShows);
     _scheduleActiveTabRequest();
@@ -101,16 +113,19 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   @override
   void didUpdateWidget(ArchiveScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.storageService != widget.storageService) {
+    if (oldWidget.storageService != widget.storageService ||
+        oldWidget.tablet != widget.tablet) {
       oldWidget.storageService.progressListenable
           .removeListener(_refreshRecentProgress);
+      if (!widget.tablet) {
+        widget.storageService.progressListenable
+            .addListener(_refreshRecentProgress);
+        _recentProgress = widget.storageService.getRecentProgress(limit: 10);
+      }
       oldWidget.storageService.followedShowsListenable
           .removeListener(_refreshFollowedShows);
-      widget.storageService.progressListenable
-          .addListener(_refreshRecentProgress);
       widget.storageService.followedShowsListenable
           .addListener(_refreshFollowedShows);
-      _recentProgress = widget.storageService.getRecentProgress(limit: 10);
     }
     if (oldWidget.archive != widget.archive) {
       _index = widget.showIndex ?? ShowIndex(widget.archive);
@@ -131,6 +146,11 @@ class _ArchiveScreenState extends State<ArchiveScreen>
             ? newIndex
             : null,
       );
+      if (_tabletDay != null && !days.contains(_tabletDay)) {
+        _tabletDay = _tabController.index < _firstDayTab
+            ? null
+            : days[_tabController.index - _firstDayTab];
+      }
       _tabController.addListener(_onTabChanged);
       _lastRequestedTabIndex = null;
       _scheduleActiveTabRequest();
@@ -148,7 +168,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
 
   void _scheduleActiveTabRequest() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _requestActiveTabData();
+      if (mounted && !widget.searchOnly) _requestActiveTabData();
     });
   }
 
@@ -159,7 +179,11 @@ class _ArchiveScreenState extends State<ArchiveScreen>
 
   void _requestActiveTabData() {
     _lastRequestedTabIndex = _tabController.index;
-    if (_isSearching || _tabController.index == _latestTab) {
+    if (_isSearching ||
+        _tabController.index == _latestTab ||
+        (widget.tablet &&
+            _tabletDay == null &&
+            _tabController.index >= _firstDayTab)) {
       widget.onRequestAllDays?.call();
       return;
     }
@@ -229,6 +253,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     final theme = Theme.of(context);
     final days = _days;
 
+    if (widget.tablet) return _tabletArchive(theme, days);
     final wide = !context.appStyle.isShortwave &&
         MediaQuery.sizeOf(context).width >= 1000 &&
         MediaQuery.textScalerOf(context).scale(15) <= 17;
@@ -332,6 +357,137 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         ],
       ),
     );
+  }
+
+  Widget _tabletArchive(ThemeData theme, List<String> days) {
+    if (widget.searchOnly) {
+      return Column(children: [
+        Row(children: [
+          Expanded(
+              child: TextField(
+            controller: _searchController,
+            autofocus: true,
+            textInputAction: TextInputAction.search,
+            decoration: const InputDecoration(
+                hintText: 'Search shows and episodes',
+                prefixIcon: Icon(Icons.search)),
+            onChanged: (value) => setState(() => _searchQuery = value.trim()),
+          )),
+          TextButton(
+              onPressed: widget.onCloseSearch, child: const Text('Done')),
+        ]),
+        const SizedBox(height: 12),
+        Expanded(child: _buildSearchResults(theme)),
+      ]);
+    }
+    final tab = _tabController.index;
+    final shows = tab >= _firstDayTab;
+    final day = _tabletDay;
+    final style = context.appStyle;
+    void select(int next, String? filter) {
+      setState(() {
+        _tabletDay = filter;
+        if (_tabController.index == next) {
+          _requestActiveTabData();
+        } else {
+          _tabController.index = next;
+        }
+      });
+    }
+
+    Widget chip(String name, bool active, VoidCallback action) => Padding(
+          padding: const EdgeInsets.only(right: 9),
+          child: Semantics(
+              selected: active,
+              child: TextButton(
+                  style: TextButton.styleFrom(
+                      foregroundColor:
+                          active ? style.signal : style.textSecondary,
+                      backgroundColor:
+                          active ? style.signalSurface : style.surface,
+                      minimumSize: const Size(54, 44),
+                      shape: const StadiumBorder(),
+                      padding: const EdgeInsets.symmetric(horizontal: 16)),
+                  onPressed: action,
+                  child: Text(name))),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(children: [
+            Expanded(
+                child: Text(style.isShortwave ? 'ARCHIVE' : 'Archive',
+                    style: style.display(size: 32))),
+            TextButton.icon(
+                icon: const Icon(Icons.history),
+                label: const Text('History'),
+                onPressed: widget.onHistory),
+          ])),
+      SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+          child: Row(children: [
+            if (days.isNotEmpty)
+              chip('Shows', shows, () => select(_firstDayTab, null)),
+            chip('Latest', tab == _latestTab, () => select(_latestTab, null)),
+            chip('Following', tab == _followingTab,
+                () => select(_followingTab, null)),
+            if (tab != _followingTab && days.isNotEmpty)
+              PopupMenuButton<String>(
+                tooltip: 'Filter by weekday',
+                onSelected: (value) {
+                  final selected = days.indexOf(value);
+                  select(
+                      shows
+                          ? _firstDayTab + (selected < 0 ? 0 : selected)
+                          : _latestTab,
+                      selected < 0 ? null : value);
+                },
+                itemBuilder: (_) => [
+                  for (final name in ['All days', ...days])
+                    CheckedPopupMenuItem(
+                        value: name,
+                        checked: name == (day ?? 'All days'),
+                        child: Text(name))
+                ],
+                child: Container(
+                    height: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(
+                        color: style.surface,
+                        borderRadius: BorderRadius.circular(24)),
+                    child: Row(children: [
+                      Text(day ?? 'All days',
+                          style: theme.textTheme.labelLarge),
+                      const Icon(Icons.expand_more_rounded, size: 20),
+                    ])),
+              ),
+          ])),
+      Expanded(
+          child: KeyedSubtree(
+              key: ValueKey((tab, day)),
+              child: tab == _latestTab
+                  ? _buildLatest()
+                  : tab == _followingTab
+                      ? _buildFollowing(theme)
+                      : day == null
+                          ? _tabletShows(_index.shows.values.toList())
+                          : _buildDay(day, theme))),
+    ]);
+  }
+
+  Widget _tabletShows(List<Show> shows) {
+    return Column(children: [
+      if (widget.loadingDays.isNotEmpty)
+        const LinearProgressIndicator(minHeight: 2),
+      if (_hasMissingDays) ArchiveRetry(onRetry: widget.onRequestAllDays),
+      Expanded(
+          child: _withRefresh(
+        _coverCollection(
+            shows.length, (index) => _buildShowRow(shows[index], grid: true)),
+        loadAllDays: true,
+      )),
+    ]);
   }
 
   Widget _buildContinueListening(List<ListeningProgress> progress) {
@@ -445,7 +601,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       );
     }
 
-    if (context.appStyle.isShortwave) {
+    if (!widget.tablet && context.appStyle.isShortwave) {
       return Column(
         children: [
           Container(
@@ -500,7 +656,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   /// type gets fewer columns rather than clipping the controls or byline.
   Widget _coverCollection(int count, Widget Function(int) item,
       {bool recordings = false}) {
-    if (context.appStyle.isShortwave) {
+    if (!widget.tablet && context.appStyle.isShortwave) {
       return ListView.builder(
           physics: const AlwaysScrollableScrollPhysics(),
           itemCount: count,
@@ -510,20 +666,35 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       final scaler = MediaQuery.textScalerOf(context);
       final width = bounds.maxWidth;
       final minSide = 128 + (scaler.scale(15) - 15) * 7;
-      final columns = width >= 560 && width >= minSide * 3 + 80
-          ? 3
-          : width >= minSide * 2 + 46
-              ? 2
-              : 1;
-      final gap = columns == 3 ? (width * .077).clamp(22.0, 80.0) : 18.0;
-      final gutter = width < 350 ? 14.0 : 20.0;
+      final columns = widget.tablet && count > 6 && width >= minSide * 4 + 208
+          ? 4
+          : width >= (widget.tablet ? 490 : 560) && width >= minSide * 3 + 80
+              ? 3
+              : width >= minSide * 2 + 46
+                  ? 2
+                  : 1;
+      final gap = widget.tablet
+          ? 18.0
+          : columns == 3
+              ? (width * .077).clamp(22.0, 80.0)
+              : 18.0;
+      final gutter = widget.tablet
+          ? 16.0
+          : width < 350
+              ? 14.0
+              : 20.0;
       final available = width - 2 * gutter - gap * (columns - 1);
-      final side =
-          (available / columns).clamp(0.0, columns == 1 ? 300.0 : 212.0);
+      final side = (available / columns).clamp(
+          0.0,
+          columns == 1
+              ? 300.0
+              : widget.tablet
+                  ? 265.0
+                  : 212.0);
       final inset = (width - side * columns - gap * (columns - 1)) / 2;
       final caption = (13 +
-              scaler.scale(15) * 2.4 +
-              scaler.scale(13) * (recordings ? 2.6 : 1.3))
+              scaler.scale(widget.tablet ? 17 : 15) * 2.4 +
+              scaler.scale(widget.tablet ? 15 : 13) * (recordings ? 2.6 : 1.3))
           .clamp(54.0, double.infinity);
       return GridView.builder(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -575,7 +746,12 @@ class _ArchiveScreenState extends State<ArchiveScreen>
   }
 
   Widget _buildLatest() {
-    final episodes = _index.latest;
+    final day = _tabletDay;
+    final episodes = !widget.tablet || day == null
+        ? _index.latest
+        : ((_index.archive[day]?.shows.expand((s) => s.episodes).toList() ??
+            <Episode>[])
+          ..sort(Episode.newestFirst));
     final loading = widget.loadingDays.isNotEmpty;
     if (episodes.isEmpty) {
       if (loading) return const Center(child: CircularProgressIndicator());
@@ -599,13 +775,14 @@ class _ArchiveScreenState extends State<ArchiveScreen>
             key: ValueKey(episode.id),
             show: show,
             recording: episode,
-            grid: !context.appStyle.isShortwave,
+            grid: widget.tablet || !context.appStyle.isShortwave,
+            tablet: widget.tablet,
             onTap: () => _openShow(show),
             playback: EpisodePlayButton(
                 player: widget.playerService,
                 episode: episode,
                 show: show,
-                outlined: !context.appStyle.isShortwave),
+                outlined: widget.tablet || !context.appStyle.isShortwave),
           );
         }, recordings: true),
         loadAllDays: true,
@@ -619,6 +796,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     for (final show in _index.shows.values) {
       if (!widget.storageService.isShowFollowedSync(show.id)) continue;
       shows[show.id] = show;
+      if (widget.tablet) continue;
       for (final episode in show.episodes) {
         episodes[episode.id] = episode;
       }
@@ -648,7 +826,9 @@ class _ArchiveScreenState extends State<ArchiveScreen>
               Text('No followed shows yet', style: theme.textTheme.titleMedium),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Tap + on any show to see its latest episodes here.',
+                widget.tablet
+                    ? 'Tap + on any show to follow it here.'
+                    : 'Tap + on any show to see its latest episodes here.',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium,
               ),
@@ -660,6 +840,7 @@ class _ArchiveScreenState extends State<ArchiveScreen>
     }
 
     final followedShows = shows.values.toList();
+    if (widget.tablet) return _tabletShows(followedShows);
     final selected = shows[_selectedShowId];
     final headerCount = selected == null ? 2 : 1;
     final latestEpisodes = selected?.episodes ??
@@ -707,13 +888,15 @@ class _ArchiveScreenState extends State<ArchiveScreen>
         if (show.name.toLowerCase().contains(query))
           MapEntry(_index.days[show.id]!.join(', '), show),
     ];
-    final episodes = _index.episodes.values
-        .where(
-          (episode) =>
-              episode.name.toLowerCase().contains(query) ||
-              episode.title.toLowerCase().contains(query),
-        )
-        .toList()
+    final episodes = widget.searchOnly && query.isEmpty
+        ? <Episode>[]
+        : _index.episodes.values
+            .where(
+              (episode) =>
+                  episode.name.toLowerCase().contains(query) ||
+                  episode.title.toLowerCase().contains(query),
+            )
+            .toList()
       ..sort(Episode.newestFirst);
     final isLoadingMore = widget.loadingDays.isNotEmpty;
     if (shows.isEmpty && episodes.isEmpty) {
@@ -812,7 +995,8 @@ class _ArchiveScreenState extends State<ArchiveScreen>
       storageService: widget.storageService,
       show: latest,
       grid: grid,
-      playback: latest.episodes.isEmpty
+      tablet: widget.tablet,
+      playback: (widget.tablet && grid) || latest.episodes.isEmpty
           ? null
           : EpisodePlayButton(
               player: widget.playerService,

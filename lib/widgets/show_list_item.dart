@@ -20,6 +20,7 @@ class ShowListItem extends StatelessWidget {
   final Widget? playback;
   final Episode? recording;
   final bool grid;
+  final bool tablet;
 
   const ShowListItem({
     super.key,
@@ -32,6 +33,7 @@ class ShowListItem extends StatelessWidget {
     this.playback,
     this.recording,
     this.grid = false,
+    this.tablet = false,
   });
 
   @override
@@ -153,7 +155,18 @@ class ShowListItem extends StatelessWidget {
                         : context.appStyle.textPrimary),
               ));
     final artwork = Stack(fit: StackFit.expand, children: [
-      cover,
+      if (tablet)
+        ClipRRect(borderRadius: BorderRadius.circular(10), child: cover)
+      else
+        cover,
+      if (tablet && playback != null)
+        Positioned(
+            bottom: 5,
+            right: 5,
+            child: DecoratedBox(
+                decoration: const BoxDecoration(
+                    color: Colors.black54, shape: BoxShape.circle),
+                child: playback!)),
       if (action != null)
         Positioned(
           top: 0,
@@ -173,13 +186,16 @@ class ShowListItem extends StatelessWidget {
       Text(title,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: theme.titleMedium?.copyWith(height: 1.2, letterSpacing: -.35)),
+          style: theme.titleMedium?.copyWith(
+              fontSize: tablet ? 17 : null, height: 1.2, letterSpacing: -.35)),
       const SizedBox(height: 2),
       Text(caption,
           maxLines: recording == null ? 1 : 2,
           overflow: TextOverflow.ellipsis,
-          style: theme.bodySmall
-              ?.copyWith(height: 1.3, color: context.appStyle.textSecondary)),
+          style: theme.bodySmall?.copyWith(
+              fontSize: tablet ? 15 : null,
+              height: 1.3,
+              color: context.appStyle.textSecondary)),
     ]);
     return Material(
       type: MaterialType.transparency,
@@ -192,7 +208,7 @@ class ShowListItem extends StatelessWidget {
             const SizedBox(height: 8),
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(child: labels),
-              if (playback != null)
+              if (!tablet && playback != null)
                 SizedBox.square(dimension: 44, child: playback!),
             ]),
           ],

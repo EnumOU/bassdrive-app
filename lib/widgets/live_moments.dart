@@ -48,7 +48,9 @@ class LiveMoments extends StatefulWidget {
       {super.key,
       required this.storage,
       required this.player,
-      required this.index});
+      required this.index,
+      this.onDone});
+  final VoidCallback? onDone;
   final StorageService storage;
   final AudioPlayerService player;
   final ValueNotifier<ShowIndex> index;
@@ -170,7 +172,7 @@ class _LiveMomentsState extends State<LiveMoments> {
                       onPressed: () {
                         widget.player
                             .playEpisode(episode, startPosition: offset);
-                        Navigator.pop(context);
+                        if (widget.onDone == null) Navigator.pop(context);
                       }),
                   StripAction(
                       label: '+10 s',
@@ -209,7 +211,10 @@ class _LiveMomentsState extends State<LiveMoments> {
   Widget build(BuildContext context) {
     final moments = widget.storage.moments;
     return Scaffold(
-        appBar: AppBar(title: const Text('Saved moments')),
+        appBar: AppBar(title: const Text('Saved moments'), actions: [
+          if (widget.onDone != null)
+            TextButton(onPressed: widget.onDone, child: const Text('Done'))
+        ]),
         body: moments.isEmpty
             ? const Center(child: Text('Save a moment while listening live.'))
             : ValueListenableBuilder(

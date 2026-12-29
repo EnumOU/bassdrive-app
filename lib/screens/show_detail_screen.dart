@@ -16,12 +16,14 @@ class ShowDetailScreen extends StatefulWidget {
   final AudioPlayerService playerService;
   final StorageService storageService;
   final VoidCallback? onPlayEpisode;
+  final VoidCallback? onBack;
   const ShowDetailScreen({
     super.key,
     required this.show,
     required this.playerService,
     required this.storageService,
     this.onPlayEpisode,
+    this.onBack,
   });
 
   @override
@@ -56,7 +58,7 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
       latest,
       showEpisodes: widget.show.episodes,
     );
-    if (!mounted) return;
+    if (!mounted || widget.onBack != null) return;
     if (ModalRoute.of(context)?.isCurrent == true) {
       Navigator.pop(context);
       widget.onPlayEpisode?.call();
@@ -69,19 +71,32 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
     final filteredEpisodes = _filterEpisodes(widget.show.episodes);
 
     final episodeCount = widget.show.episodes.length;
+    final inline = widget.onBack != null;
+    final parts = widget.show.name.split(' - ');
+    final splitHost = inline && parts.length == 2;
 
     return ColoredBox(
-      color: context.appStyle.background,
+      color: inline ? Colors.transparent : context.appStyle.background,
       child: ReadableWidth(
         child: Scaffold(
-          appBar: AppBar(),
+          appBar: AppBar(
+            leading: widget.onBack == null
+                ? null
+                : BackButton(onPressed: widget.onBack),
+            title: !inline
+                ? null
+                : Text(
+                    context.appStyle.isShortwave ? 'RECORDINGS' : 'Recordings',
+                    style: context.appStyle.display(size: 26)),
+          ),
           body: CustomScrollView(
             slivers: [
               SliverToBoxAdapter(
                   child: Container(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                 decoration: BoxDecoration(
-                  color: context.appStyle.background,
+                  color:
+                      inline ? Colors.transparent : context.appStyle.background,
                   border: Border(
                       bottom: BorderSide(color: context.appStyle.outline)),
                 ),
@@ -91,21 +106,25 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        PlayerHeroCover(name: widget.show.name, size: 74),
+                        PlayerHeroCover(
+                            name: widget.show.name, size: inline ? 114 : 74),
                         const SizedBox(width: 16),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                widget.show.name,
+                                splitHost ? parts.first : widget.show.name,
                                 style: theme.textTheme.displaySmall,
                                 maxLines: 3,
                                 overflow: TextOverflow.ellipsis,
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                '$episodeCount ${episodeCount == 1 ? 'episode' : 'episodes'}',
+                                [
+                                  if (splitHost) parts.last,
+                                  '$episodeCount ${episodeCount == 1 ? 'episode' : 'episodes'}'
+                                ].join('  ·  '),
                                 style: theme.textTheme.bodyMedium,
                               ),
                             ],
@@ -182,13 +201,15 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
                         showShowName: false,
                         playerService: widget.playerService,
                         storageService: widget.storageService,
-                        onOpenPlayer: () {
-                          if (ModalRoute.of(context)?.isCurrent != true) {
-                            return;
-                          }
-                          Navigator.pop(context);
-                          widget.onPlayEpisode?.call();
-                        },
+                        onOpenPlayer: widget.onBack != null
+                            ? null
+                            : () {
+                                if (ModalRoute.of(context)?.isCurrent != true) {
+                                  return;
+                                }
+                                Navigator.pop(context);
+                                widget.onPlayEpisode?.call();
+                              },
                       );
                     },
                   ),

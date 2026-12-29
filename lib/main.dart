@@ -18,6 +18,7 @@ import 'screens/archive_screen.dart';
 import 'screens/downloads_screen.dart';
 import 'screens/favourites_screen.dart';
 import 'screens/show_detail_screen.dart';
+import 'screens/tablet_radio.dart';
 import 'services/api_service.dart';
 import 'services/app_icon.dart';
 import 'services/archive_controller.dart';
@@ -33,10 +34,14 @@ import 'utils/theme.dart';
 import 'utils/app_safe_area.dart';
 import 'widgets/action_strip.dart';
 import 'widgets/adaptive_navigation.dart';
+import 'widgets/broadcast_schedule.dart';
 import 'widgets/enum_support.dart';
 import 'widgets/full_player.dart';
+import 'widgets/live_moments.dart';
 import 'widgets/mini_player.dart';
+import 'widgets/player_transport.dart';
 import 'widgets/settings_sheet.dart';
+import 'widgets/tablet_layout.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -145,6 +150,15 @@ class _HomeScreenState extends State<HomeScreen> {
   ApiResponse? get _apiResponse => _archive.data;
 
   int _currentIndex = 0;
+  TabletPanel? _tabletPanel;
+  Show? _tabletShow;
+
+  bool get _needsFullArchive =>
+      _openArchiveViews > 0 ||
+      _tabletShow != null ||
+      _tabletPanel == TabletPanel.moments ||
+      _tabletPanel == TabletPanel.schedule ||
+      _tabletPanel == TabletPanel.search;
   final Set<int> _visitedTabs = {0};
   final _showIndex = ValueNotifier(ShowIndex(const {}));
   Map<String, ArchiveDay>? _indexedArchive;
@@ -337,7 +351,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } else if (finished && !_archive.refreshFailed && live != null) {
       unawaited(_refreshNowPlaying());
     }
-    if (finished && _openArchiveViews > 0) {
+    if (finished && _needsFullArchive) {
       unawaited(_archive.ensureAllDaysLoaded());
     } else if (finished && _currentIndex == 2) {
       unawaited(_maybeLoadFavouritesArchive());
@@ -403,8 +417,13 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _selectTab(int index) {
-    if (_currentIndex == index) return;
+    if (_currentIndex == index && _tabletPanel == null && _tabletShow == null) {
+      return;
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
+      _tabletShow = null;
+      _tabletPanel = null;
       _visitedTabs.add(index);
       _currentIndex = index;
     });
@@ -413,8 +432,22 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  void _showPanel(TabletPanel panel) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _tabletShow = null;
+      _tabletPanel = panel;
+    });
+    if (_needsFullArchive) unawaited(_archive.ensureAllDaysLoaded());
+  }
+
+  void _closePanel() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _tabletPanel = null);
+  }
+
   void _navigateToPlayer() {
-    _selectTab(0);
+    if (!TabletLayout.supported(context)) _selectTab(0);
   }
 
   KeyEventResult _handlePlaybackShortcut(KeyEvent event) {
@@ -472,6 +505,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _openLiveShow(String name) async {
     if (_lookingUpShow) return;
     final tab = _currentIndex;
+    final panel = _tabletPanel;
+    final selected = _tabletShow;
     Show? match() => _showIndex.value.scheduleShows.matchName(name);
     if (match() == null) {
       _lookingUpShow = true;
@@ -483,6 +518,8 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     if (!mounted ||
         _currentIndex != tab ||
+        panel != _tabletPanel ||
+        selected != _tabletShow ||
         ModalRoute.of(context)?.isCurrent != true) {
       return;
     }
@@ -509,6 +546,12 @@ class _HomeScreenState extends State<HomeScreen> {
   void _endArchiveView() => _openArchiveViews--;
 
   Future<void> _openShow(Show show) async {
+    if (TabletLayout.supported(context)) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      setState(() => _tabletShow = show);
+      unawaited(_archive.ensureAllDaysLoaded());
+      return;
+    }
     _beginArchiveView();
     try {
       await Navigator.of(context).push(
@@ -604,6 +647,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final data = _apiResponse;
     final hasActiveAudio =
         _playerService.isLive || _playerService.currentEpisode != null;
+    final browsing =
+        _currentIndex != 0 || _tabletShow != null || _tabletPanel != null;
+    final mode = TabletLayout.supported(context)
+        ? TabletLayout.modeFor(context, browsing: browsing)
+        : null;
     final showsSidebar = AdaptiveNavigation.showsSidebar(context);
     final shortwave = context.appStyle.isShortwave;
     final split = shortwave &&
@@ -618,6 +666,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final player = FullPlayer(
       hasSidebar: showsSidebar,
+      tabletMode: mode,
+      onPanel: mode == null ? null : _showPanel,
+      now: mode == null ? DateTime.now : _archive.now,
       playerService: _playerService,
       liveStreamUrl: data?.live,
       schedule: data?.schedule ?? const [],
@@ -629,6 +680,44 @@ class _HomeScreenState extends State<HomeScreen> {
       onOpenLiveShow: _openLiveShow,
       onOpenArchiveShow: _openShow,
     );
+    Widget radio({bool historyOnly = false}) => TabletRadio(
+          archive: _archive,
+          index: _showIndex.value,
+          player: _playerService,
+          storage: _storageService,
+          onOpenShow: _openShow,
+          onOpenSlot: _openLiveShow,
+          onPanel: _showPanel,
+          onArchive: () => _selectTab(1),
+          historyOnly: historyOnly,
+          onDone: _closePanel,
+        );
+
+    Widget archiveScreen({bool search = false}) => data == null
+        ? _archiveStatus(context)
+        : ArchiveScreen(
+            tablet: mode != null,
+            searchOnly: search,
+            onCloseSearch: _closePanel,
+            onHistory: () => _showPanel(TabletPanel.history),
+            now: widget.now ?? DateTime.now,
+            archive: data.archive,
+            showIndex: _showIndex.value,
+            onOpenShow: _openShow,
+            availableDays: data.days,
+            generation: _archive.generation,
+            loadingDays: _archive.loadingDays,
+            failedDays: _archive.failedDays,
+            playerService: _playerService,
+            storageService: _storageService,
+            onPlayEpisode: _navigateToPlayer,
+            onRequestDay: _archive.ensureDayLoaded,
+            onRequestAllDays: _currentIndex == 1 || search
+                ? _archive.ensureAllDaysLoaded
+                : null,
+            onRefresh: _refreshArchive,
+          );
+
     final content = IndexedStack(
       index: _currentIndex,
       children: [
@@ -638,29 +727,13 @@ class _HomeScreenState extends State<HomeScreen> {
               ? const SizedBox.shrink()
               : data == null && !hasActiveAudio
                   ? _archiveStatus(context)
-                  : player,
+                  : mode == null
+                      ? player
+                      : radio(),
         ),
         _buildTabSlot(
           tabIndex: 1,
-          builder: () => data == null
-              ? _archiveStatus(context)
-              : ArchiveScreen(
-                  now: widget.now ?? DateTime.now,
-                  archive: data.archive,
-                  showIndex: _showIndex.value,
-                  onOpenShow: _openShow,
-                  availableDays: data.days,
-                  generation: _archive.generation,
-                  loadingDays: _archive.loadingDays,
-                  failedDays: _archive.failedDays,
-                  playerService: _playerService,
-                  storageService: _storageService,
-                  onPlayEpisode: _navigateToPlayer,
-                  onRequestDay: _archive.ensureDayLoaded,
-                  onRequestAllDays:
-                      _currentIndex == 1 ? _archive.ensureAllDaysLoaded : null,
-                  onRefresh: _refreshArchive,
-                ),
+          builder: () => archiveScreen(),
         ),
         _buildTabSlot(
           tabIndex: 2,
@@ -724,6 +797,65 @@ class _HomeScreenState extends State<HomeScreen> {
           index: 3,
         ),
     ];
+
+    if (mode != null) {
+      final episode =
+          _playerService.isLive ? null : _playerService.currentEpisode;
+      final show = _tabletShow;
+      final panel = switch (_tabletPanel) {
+        TabletPanel.history => radio(historyOnly: true),
+        TabletPanel.search => archiveScreen(search: true),
+        TabletPanel.schedule => broadcastSchedulePanel(
+            schedule: player.schedule,
+            index: _showIndex,
+            storage: _storageService,
+            onOpenShow: _openShow,
+            onDone: _closePanel,
+            clock: _archive.now,
+            onTuneLive: data == null ||
+                    (_playerService.isLive && _playerService.isPlaying)
+                ? null
+                : () => _playerService.playLiveStream(data.live)),
+        TabletPanel.queue => EpisodeQueue(
+            player: _playerService,
+            storage: _storageService,
+            onDone: _closePanel),
+        TabletPanel.moments => LiveMoments(
+            index: _showIndex,
+            player: _playerService,
+            storage: _storageService,
+            onDone: _closePanel),
+        null => null,
+      };
+      final library = [
+        content,
+        if (panel != null) panel,
+        if (show != null)
+          ShowDetailScreen(
+              key: ValueKey(show.id),
+              show: _showIndex.value.resolve(show),
+              playerService: _playerService,
+              storageService: _storageService,
+              onBack: () => setState(() => _tabletShow = null)),
+      ];
+      final title =
+          episode?.show ?? _playerService.liveNowPlaying ?? 'Bassdrive';
+      return TabletLayout(
+          mode: mode,
+          browsing: browsing,
+          recording: episode != null,
+          tint: ShowArt.forName(title).palette.jacket.mid,
+          player: player,
+          library: IndexedStack(index: library.length - 1, children: library),
+          destinations: destinations,
+          selected: show != null || _tabletPanel == TabletPanel.search
+              ? 1
+              : _currentIndex,
+          onSelect: _selectTab,
+          onSearch: () => _showPanel(TabletPanel.search),
+          menu: player.options(context,
+              episode: episode, link: episode?.streamUrl ?? data?.live));
+    }
 
     return AdaptiveNavigation(
       currentIndex: _currentIndex,

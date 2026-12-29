@@ -11,8 +11,10 @@ class TimelineProgressRow extends StatefulWidget {
     required this.viewState,
     required this.scale,
     required this.onSeek,
+    this.dense = false,
   });
 
+  final bool dense;
   final PlayerViewState viewState;
   final PlayerLayoutScale scale;
   final ValueChanged<Duration> onSeek;
@@ -82,23 +84,24 @@ class _TimelineProgressRowState extends State<TimelineProgressRow> {
                     }
                   : null,
             )),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                _formatDuration(Duration(milliseconds: current.toInt())),
-                style: theme.textTheme.labelMedium,
-              ),
-              Text(
-                _formatDuration(widget.viewState.duration),
-                style: theme.textTheme.labelMedium,
-              ),
-            ],
+        if (!widget.dense)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  _formatDuration(Duration(milliseconds: current.toInt())),
+                  style: theme.textTheme.labelMedium,
+                ),
+                Text(
+                  _formatDuration(widget.viewState.duration),
+                  style: theme.textTheme.labelMedium,
+                ),
+              ],
+            ),
           ),
-        ),
-        SizedBox(height: widget.scale.timelineBottomSpacing),
+        if (!widget.dense) SizedBox(height: widget.scale.timelineBottomSpacing),
       ],
     );
   }

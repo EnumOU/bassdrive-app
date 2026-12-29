@@ -232,7 +232,8 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                 ? Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 380),
-                      child: Padding(
+                      child: SingleChildScrollView(
+                        primary: false,
                         padding: const EdgeInsets.all(AppSpacing.xl),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
