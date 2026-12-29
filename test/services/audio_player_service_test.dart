@@ -468,13 +468,13 @@ void main() {
 
     test('seeds the live source and media session with the known title',
         () async {
-      service.updateLiveMetadata('  Bassdrive Breakfast  ');
+      service.updateLiveMetadata('  BassDrive Breakfast  ');
       await service.playLiveStream(streamUrl);
 
       final item =
           (backend.audioSource as audio.UriAudioSource).tag as MediaItem;
-      expect(item.title, 'Bassdrive Breakfast');
-      expect(item.artist, 'Bassdrive Live');
+      expect(item.title, 'BassDrive Breakfast');
+      expect(item.artist, 'BassDrive Live');
       expect(item.album, '24/7 Drum & Bass Radio');
       expect(service.mediaHandler.mediaItem.value, same(item));
     });
@@ -494,7 +494,7 @@ void main() {
         () async {
       await service.playLiveStream(streamUrl);
       final session = service.mediaHandler;
-      expect(session.mediaItem.value?.title, 'Bassdrive Live');
+      expect(session.mediaItem.value?.title, 'BassDrive Live');
       expect(session.mediaItem.value?.artist, '24/7 Drum & Bass Radio');
       service.updateLiveMetadata('First show');
       expect(session.mediaItem.value?.title, 'First show');
@@ -521,14 +521,14 @@ void main() {
 
       service.updateLiveMetadata(null);
       expect(service.liveNowPlaying, isNull);
-      expect(session.mediaItem.value?.title, 'Bassdrive Live');
+      expect(session.mediaItem.value?.title, 'BassDrive Live');
       expect(session.mediaItem.value?.album, isNull);
       expect(backend.sourceLoads, 1);
       expect(backend.playing, isTrue);
       expect(session.playbackState.value.playing, isTrue);
       await session.pause();
       expect(session.playbackState.value.playing, isFalse);
-      expect(session.mediaItem.value?.title, 'Bassdrive Live');
+      expect(session.mediaItem.value?.title, 'BassDrive Live');
     });
 
     test('clears ICY on a new stream, archive playback, and stop', () async {
@@ -1239,7 +1239,7 @@ void main() {
     expect(webService.isPlaying, isFalse);
   });
 
-  test('normalizeStreamUrl upgrades Bassdrive archive HTTP links to HTTPS', () {
+  test('normalizeStreamUrl upgrades BassDrive archive HTTP links to HTTPS', () {
     expect(
       AudioPlayerService.normalizeStreamUrl(
         'http://archives.bassdrivearchive.com/1%20-%20Monday/Show/mix.mp3',

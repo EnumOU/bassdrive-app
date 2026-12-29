@@ -114,7 +114,7 @@ void main() {
       await tester.pumpAndSettle();
       final mark = find.byType(StationWordmark);
       final image = find.descendant(of: mark, matching: find.byType(Image));
-      expect(tester.widget<Image>(image).semanticLabel, 'Bassdrive');
+      expect(tester.widget<Image>(image).semanticLabel, 'BassDrive');
       final logo = tester.getRect(image);
       expect(logo.width, greaterThan(0));
       expect(logo.width / logo.height, closeTo(440 / 148, .01));
@@ -917,7 +917,7 @@ void main() {
     final playerService = _FakeAudioPlayerService(
       currentEpisode: Episode(
         name: '[2026.02.10] Late Night Session',
-        show: 'Bassdrive Archive',
+        show: 'BassDrive Archive',
         url: 'https://example.com/original',
         encodedUrl: 'https://example.com/encoded',
       ),
@@ -948,7 +948,7 @@ void main() {
     final playerService = _FakeAudioPlayerService(
       currentEpisode: Episode(
         name: '[2026.02.10] Late Night Session',
-        show: 'Bassdrive Archive',
+        show: 'BassDrive Archive',
         url: 'https://example.com/original',
         encodedUrl: 'https://example.com/encoded',
       ),
@@ -1019,7 +1019,7 @@ void main() {
     final playerService = _FakeAudioPlayerService(
       currentEpisode: Episode(
         name: '[2026.02.10] Late Night Session',
-        show: 'Bassdrive Archive',
+        show: 'BassDrive Archive',
         url: 'https://example.com/original',
         encodedUrl: 'https://example.com/encoded',
       ),
@@ -1262,7 +1262,7 @@ void main() {
 
 final _archiveEpisode = Episode(
   name: '[2026.02.10] Late Night Session',
-  show: 'Bassdrive Archive',
+  show: 'BassDrive Archive',
   url: 'https://example.com/original',
   encodedUrl: 'https://example.com/encoded',
 );

@@ -64,7 +64,7 @@ class MiniPlayer extends StatelessWidget {
                   'Paused'
                 else if (state.byline != state.title &&
                     state.hasContent &&
-                    state.byline != 'Bassdrive live')
+                    state.byline != 'BassDrive live')
                   state.byline
               ].join(' · ');
         final info = Row(children: [

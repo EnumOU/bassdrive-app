@@ -41,7 +41,7 @@ void main() {
               isLoading: false,
               isLive: true,
               hasContent: true,
-              title: 'Bassdrive Live',
+              title: 'BassDrive Live',
               subtitle: '24/7 Drum & Bass Radio',
               position: Duration(seconds: 10),
               duration: Duration(minutes: 1),

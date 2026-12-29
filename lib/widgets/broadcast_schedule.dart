@@ -212,7 +212,7 @@ class _UpcomingBroadcastState extends State<UpcomingBroadcast> {
 
 const _entranceCurve = Easing.legacyDecelerate;
 
-/// Opens the studio-styled Bassdrive broadcast schedule bottom sheet.
+/// Opens the studio-styled BassDrive broadcast schedule bottom sheet.
 Future<void> showBroadcastSchedule(
   BuildContext context,
   List<ScheduledShow> schedule, {
@@ -1217,7 +1217,7 @@ class _EmptyScheduleView extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              'Check back soon for the upcoming Bassdrive broadcast lineup.',
+              'Check back soon for the upcoming BassDrive broadcast lineup.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium,
             ),

@@ -215,7 +215,7 @@ class AppSyncService extends ChangeNotifier with WidgetsBindingObserver {
           }
         } on UnsupportedSyncVersion {
           if (_storage.syncState?.device == state.device) {
-            _status = 'Update Bassdrive to sync this data';
+            _status = 'Update BassDrive to sync this data';
           }
         } catch (_) {
           if (_storage.syncState?.device == state.device) {

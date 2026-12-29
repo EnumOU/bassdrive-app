@@ -19,7 +19,7 @@ String _hex(List<int> bytes) =>
 String newSyncDeviceId() => _hex(_randomBytes(16));
 
 // The BIP-39 English list is used as a vocabulary. The three-word format
-// and its key derivation belong to Bassdrive.
+// and its key derivation belong to BassDrive.
 Future<List<String>> _words() async =>
     (await rootBundle.loadString('assets/sync/english.txt')).trim().split('\n');
 

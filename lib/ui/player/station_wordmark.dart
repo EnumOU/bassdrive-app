@@ -15,7 +15,7 @@ class StationWordmark extends StatelessWidget {
         child: AspectRatio(
           aspectRatio: 440 / 148,
           child: const Image(
-              image: image, semanticLabel: 'Bassdrive', fit: BoxFit.contain),
+              image: image, semanticLabel: 'BassDrive', fit: BoxFit.contain),
         ),
       );
 }

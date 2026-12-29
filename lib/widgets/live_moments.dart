@@ -142,7 +142,7 @@ class _LiveMomentsState extends State<LiveMoments> {
               Text(
                   moment.title ??
                       moment.shows.firstOrNull?.name ??
-                      'Bassdrive Live',
+                      'BassDrive Live',
                   style: Theme.of(context).textTheme.titleMedium),
               Text(moment.time.toLocal().toString().split('.').first),
               if (moment.note.isNotEmpty) Text(moment.note),

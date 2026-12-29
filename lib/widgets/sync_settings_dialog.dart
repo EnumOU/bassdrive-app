@@ -33,7 +33,7 @@ class _SyncSettingsDialogState extends State<SyncSettingsDialog> {
       }
     } on UnsupportedSyncVersion {
       if (mounted) {
-        setState(() => _error = 'Update Bassdrive to restore this data.');
+        setState(() => _error = 'Update BassDrive to restore this data.');
       }
     } catch (_) {
       if (mounted) {

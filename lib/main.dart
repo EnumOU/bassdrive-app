@@ -83,17 +83,17 @@ void main() async {
     builder: () => playerService.mediaHandler,
     config: const AudioServiceConfig(
       androidNotificationChannelId: 'io.maido.bassdrive.channel.audio',
-      androidNotificationChannelName: 'Bassdrive Radio',
+      androidNotificationChannelName: 'BassDrive Radio',
       androidNotificationOngoing: true,
     ),
   );
   AppSyncService.instance.start();
   unawaited(AppIcon.restore(StorageService().design));
-  runApp(BassdriveApp(playerService: playerService, archive: archive));
+  runApp(BassDriveApp(playerService: playerService, archive: archive));
 }
 
-class BassdriveApp extends StatelessWidget {
-  const BassdriveApp({super.key, this.playerService, this.archive});
+class BassDriveApp extends StatelessWidget {
+  const BassDriveApp({super.key, this.playerService, this.archive});
   final ArchiveController? archive;
 
   final AudioPlayerService? playerService;
@@ -105,7 +105,7 @@ class BassdriveApp extends StatelessWidget {
       builder: (context, design, home) {
         final theme = AppTheme.forStyle(AppStyle(design));
         return MaterialApp(
-          title: 'Bassdrive Radio',
+          title: 'BassDrive Radio',
           debugShowCheckedModeBanner: false,
           themeMode: ThemeMode.dark,
           theme: theme,
@@ -646,7 +646,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
-        Text("Can't reach Bassdrive", style: theme.textTheme.displaySmall),
+        Text("Can't reach BassDrive", style: theme.textTheme.displaySmall),
         const SizedBox(height: AppSpacing.xs),
         Text(
           'Check your connection and try again. Downloaded episodes still play offline.',
@@ -863,7 +863,7 @@ class _HomeScreenState extends State<HomeScreen> {
               onBack: _closeShow),
       ];
       final title =
-          episode?.show ?? _playerService.liveNowPlaying ?? 'Bassdrive';
+          episode?.show ?? _playerService.liveNowPlaying ?? 'BassDrive';
       final theme = Theme.of(context);
       // Nested screens share the player's background. Keep their state while
       // showing a recording, switching destinations or resizing the window.
@@ -940,7 +940,7 @@ class _HomeScreenState extends State<HomeScreen> {
           child: SidebarAction(
             icon: Icons.volunteer_activism_outlined,
             label: 'Donate',
-            onTap: () => donateToBassdrive(context),
+            onTap: () => donateToBassDrive(context),
           ),
         ),
         SidebarAction(

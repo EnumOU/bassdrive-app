@@ -31,7 +31,7 @@ class RunnerTests: XCTestCase {
 
   @MainActor
   func testArchiveFolderShowsDisclosureIndicator() throws {
-    let list = CPListTemplate(title: "Bassdrive", sections: [])
+    let list = CPListTemplate(title: "BassDrive", sections: [])
     CarSceneDelegate().showPage(
       [["id": "archive", "title": "Archive", "playable": false]], in: list, offset: 0)
     let folder = try XCTUnwrap(list.sections.first?.items.first as? CPListItem)

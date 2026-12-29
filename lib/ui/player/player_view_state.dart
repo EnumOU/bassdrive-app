@@ -16,7 +16,7 @@ class PlayerViewState {
     required this.position,
     required this.duration,
     this.detail,
-    this.coverName = 'Bassdrive',
+    this.coverName = 'BassDrive',
     this.slot,
   });
 
@@ -50,7 +50,7 @@ class PlayerViewState {
     final metadata = (service.liveNowPlaying ?? nowPlaying)?.trim();
     final liveTitle =
         metadata == null || metadata.isEmpty ? slot?.name : metadata;
-    final show = episode?.show ?? liveTitle ?? 'Bassdrive';
+    final show = episode?.show ?? liveTitle ?? 'BassDrive';
     final hosted = episode == null
         ? RegExp(r'\s+(?:[-–—]\s+)?hosted\s+by\s+(.+)$', caseSensitive: false)
             .firstMatch(show)
@@ -59,7 +59,7 @@ class PlayerViewState {
     final parts =
         showName.split(RegExp(r'\s+(?:-|with)\s+', caseSensitive: false));
     final title =
-        episode?.title ?? (liveTitle == null ? 'Bassdrive live' : showName);
+        episode?.title ?? (liveTitle == null ? 'BassDrive live' : showName);
     final scheduled = episode == null &&
         slot != null &&
         (liveTitle == slot.name || matchesShowName(slot.name, showName));
@@ -85,7 +85,7 @@ class PlayerViewState {
     } else {
       subtitle = liveTitle == null
           ? 'Worldwide drum & bass, around the clock'
-          : 'Bassdrive live';
+          : 'BassDrive live';
     }
 
     return PlayerViewState(

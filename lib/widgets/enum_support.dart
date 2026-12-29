@@ -7,7 +7,7 @@ import 'interactive_tile.dart';
 
 const _tips = MethodChannel('enum.player/tips');
 
-const stationDonationTooltip = 'Donate to Bassdrive via PayPal';
+const stationDonationTooltip = 'Donate to BassDrive via PayPal';
 
 // Match the station's PayPal button on www.bassdrive.com. The listener
 // chooses the amount on PayPal, separately from any tip to the app developer.
@@ -23,7 +23,7 @@ final _stationDonation = Uri.https('www.paypal.com', '/cgi-bin/webscr', {
   'bn': 'PP-DonationsBF',
 });
 
-Future<void> donateToBassdrive(BuildContext context) =>
+Future<void> donateToBassDrive(BuildContext context) =>
     _open(context, _stationDonation);
 
 Future<void> _open(BuildContext context, Uri uri) async {

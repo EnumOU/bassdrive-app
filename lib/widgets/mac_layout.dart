@@ -410,7 +410,7 @@ class _MacSidebar extends StatelessWidget {
                   )),
                   Divider(height: short ? 12 : 24),
                   item(Icons.volunteer_activism_outlined, 'Donate',
-                      () => donateToBassdrive(context),
+                      () => donateToBassDrive(context),
                       hint: stationDonationTooltip),
                   item(Icons.settings_outlined, 'Settings', layout.onSettings,
                       hint: 'Settings  ⌘,'),

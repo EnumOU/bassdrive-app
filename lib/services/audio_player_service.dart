@@ -412,8 +412,8 @@ class AudioPlayerService extends ChangeNotifier {
     return MediaItem(
       id: CarLibrary.live,
       isLive: true,
-      title: title ?? 'Bassdrive Live',
-      artist: title == null ? '24/7 Drum & Bass Radio' : 'Bassdrive Live',
+      title: title ?? 'BassDrive Live',
+      artist: title == null ? '24/7 Drum & Bass Radio' : 'BassDrive Live',
       album: title == null ? null : '24/7 Drum & Bass Radio',
       artUri: _artworkUri,
     );

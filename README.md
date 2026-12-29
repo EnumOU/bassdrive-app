@@ -1,10 +1,10 @@
 <img src="assets/icon/icon.png" width="80" height="80" alt="">
 
-# Bassdrive Radio
+# BassDrive Radio
 
-Listen to Bassdrive live or explore the drum and bass archive. The player runs on Android, iPhone, iPad, macOS, Windows, Linux and the web.
+Listen to BassDrive live or explore the drum and bass archive. The player runs on Android, iPhone, iPad, macOS, Windows, Linux and the web.
 
-[Listen on the web](https://radio.maido.io/) · [Bassdrive](https://www.bassdrive.com/)
+[Listen on the web](https://radio.maido.io/) · [BassDrive](https://www.bassdrive.com/)
 
 ## Finding a show
 
@@ -18,7 +18,7 @@ On supported devices, keep episodes for offline listening and use the system med
 
 Choose **Send feedback** in Settings or the Mac Help menu to open the form in your browser. Leave out passwords, recovery phrases and other sensitive information.
 
-**Donate** in the sidebar or on the live Radio screen opens PayPal for a donation directly to Bassdrive. **Support our work** goes to Enum for developing the player.
+**Donate** in the sidebar or on the live Radio screen opens PayPal for a donation directly to BassDrive. **Support our work** goes to Enum for developing the player.
 
 ## Build from source
 
@@ -48,4 +48,4 @@ The service worker test uses Node.js 22.6 or later. It checks offline access and
 
 ## License
 
-The project retains its [MIT license](LICENSE). The bundled Big Shoulders and Instrument Sans fonts each include a SIL Open Font License in [assets/google_fonts](assets/google_fonts). The [Bassdrive logo](https://www.bassdrive.com/), including the equalizer used on the app icons and sleeves, remains the property of its owner. The MIT license does not grant rights to the station’s branding, streams or recordings.
+The project retains its [MIT license](LICENSE). The bundled Big Shoulders and Instrument Sans fonts each include a SIL Open Font License in [assets/google_fonts](assets/google_fonts). The [BassDrive logo](https://www.bassdrive.com/), including the equalizer used on the app icons and sleeves, remains the property of its owner. The MIT license does not grant rights to the station’s branding, streams or recordings.

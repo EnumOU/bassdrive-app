@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('Settings opens the Bassdrive feedback form externally',
+  testWidgets('Settings opens the BassDrive feedback form externally',
       (tester) async {
     const channel = MethodChannel('plugins.flutter.io/url_launcher');
     final messenger =

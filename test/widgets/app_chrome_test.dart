@@ -573,7 +573,7 @@ void main() {
         ..duration = const Duration(hours: 2)
         ..emitPosition(const Duration(minutes: 27));
       await tester
-          .pumpWidget(BassdriveApp(playerService: player, archive: archive));
+          .pumpWidget(BassDriveApp(playerService: player, archive: archive));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));
       await tester.pump();
@@ -586,6 +586,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 450));
       await tester.pump();
     }
+
+    testWidgets('App title uses the station name', (tester) async {
+      await pumpApp(tester);
+      expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).title,
+          'BassDrive Radio');
+    });
 
     testWidgets(
         'Settings swaps player and icon together without restarting playback',
@@ -1219,7 +1225,7 @@ void main() {
 
     await tester.pump();
 
-    expect(find.text("Can't reach Bassdrive"), findsOneWidget);
+    expect(find.text("Can't reach BassDrive"), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
 
     await tester.tap(find.text('Try again'));
@@ -1231,7 +1237,7 @@ void main() {
       expect(find.text('No Downloads'), findsOneWidget);
       await tester.tap(find.text('Radio'));
       await tester.pumpAndSettle();
-      expect(find.text("Can't reach Bassdrive"), findsOneWidget);
+      expect(find.text("Can't reach BassDrive"), findsOneWidget);
     }
 
     await player.playEpisode(Episode(
@@ -1243,7 +1249,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(FullPlayer), findsOneWidget);
     expect(find.text('Offline mix'), findsOneWidget);
-    expect(find.text("Can't reach Bassdrive"), findsNothing);
+    expect(find.text("Can't reach BassDrive"), findsNothing);
     expect(find.text('Switch to live'), findsNothing);
   });
 
@@ -1348,7 +1354,7 @@ void main() {
     await tester.pumpWidget(_archiveTestApp(api));
     await tester.pumpAndSettle();
     expect(api.fetchCallCount, 1);
-    expect(find.text("Can't reach Bassdrive"), findsNothing);
+    expect(find.text("Can't reach BassDrive"), findsNothing);
 
     await tester.tap(find.text('Archive'));
     await tester.pumpAndSettle();
@@ -1357,7 +1363,7 @@ void main() {
     await tester.tap(find.text('Favourites'));
     await tester.pumpAndSettle();
     expect(find.text(episode.title), findsOneWidget);
-    expect(find.text("Can't reach Bassdrive"), findsNothing);
+    expect(find.text("Can't reach BassDrive"), findsNothing);
   });
 
   testWidgets('Startup shows the cache while fetching and saves fresh data', (

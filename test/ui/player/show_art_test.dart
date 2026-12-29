@@ -79,7 +79,7 @@ void main() {
     final examples = <(Horizon, SunsetPalette), ShowArt>{};
     for (var i = 0; i < 2000; i++) {
       final art = ShowArt.forEpisode(
-          recording('Set', 'episode-$i', show: 'Show $i live on Bassdrive'));
+          recording('Set', 'episode-$i', show: 'Show $i live on BassDrive'));
       examples[(art.scene, art.palette)] = art;
     }
     expect(examples, hasLength(140));

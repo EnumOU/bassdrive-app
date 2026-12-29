@@ -13,29 +13,9 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('BassdriveApp has correct title', (WidgetTester tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        title: 'Bassdrive Radio',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.darkTheme,
-        home: const Scaffold(
-          body: Center(
-            child: Text('Test Home'),
-          ),
-        ),
-      ),
-    );
-
-    // Verify MaterialApp has correct title
-    final MaterialApp app = tester.widget(find.byType(MaterialApp));
-    expect(app.title, 'Bassdrive Radio');
-  });
-
   testWidgets('App uses dark theme', (WidgetTester tester) async {
     await tester.pumpWidget(
       MaterialApp(
-        title: 'Bassdrive Radio',
         theme: AppTheme.darkTheme,
         home: const Scaffold(
           body: Center(

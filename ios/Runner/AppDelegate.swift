@@ -102,7 +102,7 @@ class PhoneSceneDelegate: FlutterSceneDelegate {
       #if DEBUG
       message.text = "Launch this debug build from Xcode or flutter run.\n\nFor Home Screen playback, install a release build."
       #else
-      message.text = "Bassdrive couldn’t start. Please close the app and try again."
+      message.text = "BassDrive couldn’t start. Please close the app and try again."
       #endif
       controller.view = message
       phone.rootViewController = controller
@@ -123,10 +123,10 @@ class CarSceneDelegate: UIResponder, CPTemplateApplicationSceneDelegate {
   func templateApplicationScene(_ scene: CPTemplateApplicationScene,
                                 didConnect interfaceController: CPInterfaceController) {
     controller = interfaceController
-    let root = CPListTemplate(title: "Bassdrive", sections: [])
+    let root = CPListTemplate(title: "BassDrive", sections: [])
     interfaceController.setRootTemplate(root, animated: false, completion: nil)
     guard library != nil else {
-      root.emptyViewTitleVariants = ["Bassdrive couldn’t start"]
+      root.emptyViewTitleVariants = ["BassDrive couldn’t start"]
       return
     }
     populate(root, id: "carplay")

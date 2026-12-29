@@ -1,13 +1,13 @@
 {
-    "name": "Bassdrive Radio",
-    "short_name": "Bassdrive",
+    "name": "BassDrive Radio",
+    "short_name": "BassDrive",
     "id": "/",
     "scope": "/",
     "start_url": "/",
     "display": "standalone",
     "background_color": "#10161C",
     "theme_color": "#10161C",
-    "description": "Stream Bassdrive 24/7 Drum & Bass radio and archived shows.",
+    "description": "Stream BassDrive 24/7 Drum & Bass radio and archived shows.",
     "orientation": "any",
     "prefer_related_applications": false,
     "icons": [

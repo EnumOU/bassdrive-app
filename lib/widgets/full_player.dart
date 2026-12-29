@@ -157,7 +157,7 @@ class FullPlayer extends StatefulWidget {
                   context, episode, downloadService ?? DownloadService())),
         if (!sidebar && onPanel != null)
           item(Icons.volunteer_activism_outlined, 'Donate',
-              () => donateToBassdrive(context)),
+              () => donateToBassDrive(context)),
         item(Icons.bedtime_outlined, 'Sleep timer',
             () => _showSleepTimerSheet(context)),
         if (!sidebar && schedule.isNotEmpty)
@@ -363,7 +363,7 @@ class _FullPlayerState extends State<FullPlayer> {
   Widget _donateButton() => Tooltip(
         message: stationDonationTooltip,
         child: TextButton(
-          onPressed: () => donateToBassdrive(context),
+          onPressed: () => donateToBassDrive(context),
           style: TextButton.styleFrom(
             minimumSize: const Size(54, 46),
             padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -702,7 +702,7 @@ class _FullPlayerState extends State<FullPlayer> {
     }
     final open = widget.onOpenLiveShow;
     if (open == null ||
-        (state.slot == null && state.coverName == 'Bassdrive')) {
+        (state.slot == null && state.coverName == 'BassDrive')) {
       return null;
     }
     return () => open(state.slot?.name ?? state.title);
