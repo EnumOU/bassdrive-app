@@ -594,31 +594,33 @@ void main() {
     });
 
     testWidgets(
-        'Settings swaps player and icon together without restarting playback',
+        'iOS Settings reveals the new player without restarting playback',
         (tester) async {
       final player = await pumpApp(tester);
       final home = tester.state(find.byType(HomeScreen));
       expect(find.byType(RecordJacket), findsOneWidget);
       await tap(tester, find.byTooltip('Player options'));
       await tap(tester, find.text('Settings'));
+      expect(find.text('Theme and app icon'), findsOneWidget);
       await tap(tester, find.text('Shortwave'));
       expect(storage.design, AppDesign.shortwave);
       expect(icons, ['shortwave']);
-      expect(
-          Theme.of(tester.element(find.text('Settings'))).colorScheme.primary,
-          AppStyle.shortwave.signal);
+      expect(find.text('Settings'), findsNothing);
       expect(find.byType(RecordJacket), findsNothing);
       expect(find.byType(SunsetLandscape), findsOneWidget);
       expect(find.text('FROM ARCHIVE'), findsOneWidget);
+      await tap(tester, find.byTooltip('Player options'));
+      await tap(tester, find.text('Settings'));
       await tap(tester, find.text('Jacket'));
       expect(icons, ['shortwave', 'jacket']);
+      expect(find.text('Settings'), findsNothing);
       expect(find.byType(RecordJacket), findsOneWidget);
       expect(tester.state(find.byType(HomeScreen)), same(home));
       expect(player.position, const Duration(minutes: 27));
       expect(player.isPlaying, isTrue);
       expect(player.episodeStarts, 0);
       expect(player.playPauseCalls, 0);
-    });
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
     testWidgets('desktop switches the archive and keeps the selected day',
         (tester) async {
@@ -675,7 +677,8 @@ void main() {
       await tap(tester, find.text('Retry'));
       expect(icons, ['jacket', 'jacket']);
       expect(find.text('Icon unchanged'), findsNothing);
-    });
+      expect(find.text('Settings'), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
   });
 
   testWidgets(

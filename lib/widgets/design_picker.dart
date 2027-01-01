@@ -8,9 +8,10 @@ import '../ui/theme/app_theme_tokens.dart';
 import '../ui/theme/interaction.dart';
 
 class DesignPicker extends StatefulWidget {
-  const DesignPicker({super.key, required this.storage});
+  const DesignPicker({super.key, required this.storage, this.onDesignChanged});
 
   final StorageService storage;
+  final VoidCallback? onDesignChanged;
 
   @override
   State<DesignPicker> createState() => _DesignPickerState();
@@ -21,6 +22,7 @@ class _DesignPickerState extends State<DesignPicker> {
 
   Future<void> _select(AppDesign design) async {
     if (_saving) return;
+    final changed = widget.storage.design != design;
     setState(() => _saving = true);
     try {
       await widget.storage.setDesign(design);
@@ -34,17 +36,17 @@ class _DesignPickerState extends State<DesignPicker> {
       return;
     }
     await applyDesignIcon(mounted ? context : null, design);
-    if (mounted) setState(() => _saving = false);
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (changed) widget.onDesignChanged?.call();
   }
 
   String get _heading {
-    if (kIsWeb) return 'Design and browser icon';
+    if (kIsWeb) return 'Theme and browser icon';
     return switch (defaultTargetPlatform) {
-      TargetPlatform.macOS => 'Design and Dock icon',
-      TargetPlatform.linux ||
-      TargetPlatform.windows =>
-        'Design and window icon',
-      _ => 'Design and app icon',
+      TargetPlatform.macOS => 'Theme and Dock icon',
+      TargetPlatform.linux || TargetPlatform.windows => 'Theme and window icon',
+      _ => 'Theme and app icon',
     };
   }
 

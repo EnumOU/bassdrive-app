@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../screens/listening_stats_screen.dart';
@@ -90,6 +91,7 @@ Future<void> showSettingsSheet(
 }) async {
   // Changing the design can move the player out of the desktop sidebar.
   final navigator = Navigator.of(context);
+  final revealTheme = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
   final openStats = await showPlayerSheet<bool>(
     context: context,
     title: 'Settings',
@@ -97,7 +99,17 @@ Future<void> showSettingsSheet(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        DesignPicker(storage: storageService),
+        DesignPicker(
+          storage: storageService,
+          onDesignChanged: revealTheme
+              ? () {
+                  if (context.mounted &&
+                      ModalRoute.isCurrentOf(context) == true) {
+                    Navigator.of(context).pop();
+                  }
+                }
+              : null,
+        ),
         if (DownloadService.isSupported)
           ValueListenableBuilder<bool>(
             valueListenable: storageService.autoDownloadListenable,
